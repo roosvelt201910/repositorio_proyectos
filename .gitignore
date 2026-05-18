@@ -1,0 +1,19 @@
+# Credenciales y configuración local
+includes/config.php
+
+# Archivos subidos por usuarios
+uploads/
+
+# Logs del servidor
+error_log
+admin/error_log
+*.log
+
+# macOS / IDE
+.DS_Store
+.idea/
+.vscode/
+
+# Entornos locales
+.env
+.env.*
