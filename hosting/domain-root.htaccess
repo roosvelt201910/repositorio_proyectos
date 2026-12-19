@@ -1,0 +1,14 @@
+# Colocar en la raíz del subdominio, junto a la carpeta repo.
+# Esa carpeta no es accesible con la cuenta FTPS del repositorio.
+
+Options -Indexes
+DirectoryIndex index.php
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteRule ^$ /repo/ [R=301,L]
+</IfModule>
+
+<Files "php.ini">
+    Require all denied
+</Files>
