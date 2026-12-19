@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="100%" height="100%">
+  <defs>
+    <linearGradient id="admGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#841F3D"/>
+      <stop offset="100%" stop-color="#b45309"/>
+    </linearGradient>
+    <filter id="shadowAdm" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="4" stdDeviation="6" flood-opacity="0.25"/>
+    </filter>
+  </defs>
+  <rect width="200" height="200" rx="40" fill="url(#admGrad)" filter="url(#shadowAdm)"/>
+  <circle cx="100" cy="85" r="50" fill="#ffffff" fill-opacity="0.12"/>
+  <!-- Briefcase / Management Chart Icon -->
+  <path d="M82 58 h36 a4 4 0 0 1 4 4 v10 h-44 v-10 a4 4 0 0 1 4 -4 z" fill="#ffffff" fill-opacity="0.8"/>
+  <path d="M62 70 h76 a6 6 0 0 1 6 6 v38 a6 6 0 0 1 -6 6 h-76 a6 6 0 0 1 -6 -6 v-38 a6 6 0 0 1 6 -6 z" fill="#ffffff"/>
+  <!-- Chart lines inside -->
+  <rect x="74" y="94" width="10" height="18" rx="2" fill="#841F3D"/>
+  <rect x="90" y="86" width="10" height="26" rx="2" fill="#841F3D"/>
+  <rect x="106" y="80" width="10" height="32" rx="2" fill="#841F3D"/>
+  <rect x="122" y="90" width="10" height="22" rx="2" fill="#841F3D"/>
+  <!-- Text Label -->
+  <text x="100" y="162" text-anchor="middle" font-family="'Segoe UI', Roboto, sans-serif" font-size="20" font-weight="900" fill="#ffffff" letter-spacing="3">ADM</text>
+  <text x="100" y="178" text-anchor="middle" font-family="'Segoe UI', Roboto, sans-serif" font-size="9" font-weight="600" fill="#fef3c7" letter-spacing="1">ADMINISTRACIÓN</text>
+</svg>

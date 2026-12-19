@@ -1,12 +1,13 @@
-# Credenciales y configuración local
-includes/config.php
+# Dependencias generadas por Composer
+/vendor/
 
-# Archivos subidos por usuarios
-uploads/
+# Documentos privados, portadas, caché y registros locales
+/storage/*
+!/storage/logs/
+/uploads/
 
 # Logs del servidor
 error_log
-admin/error_log
 *.log
 
 # macOS / IDE
@@ -15,5 +16,6 @@ admin/error_log
 .vscode/
 
 # Entornos locales
+/includes/config.php
 .env
 .env.*

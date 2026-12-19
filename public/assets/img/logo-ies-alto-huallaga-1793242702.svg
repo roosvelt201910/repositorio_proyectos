@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="400" height="400">
+  <defs>
+    <linearGradient id="gradPrimary" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#123B6D" />
+      <stop offset="100%" stop-color="#092744" />
+    </linearGradient>
+    <linearGradient id="gradGold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FCD34D" />
+      <stop offset="50%" stop-color="#F59E0B" />
+      <stop offset="100%" stop-color="#B45309" />
+    </linearGradient>
+    <filter id="shadow" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="4" stdDeviation="6" flood-opacity="0.25" />
+    </filter>
+  </defs>
+
+  <!-- Outer Circle -->
+  <circle cx="200" cy="200" r="190" fill="url(#gradPrimary)" filter="url(#shadow)" stroke="url(#gradGold)" stroke-width="6" />
+  <circle cx="200" cy="200" r="172" fill="none" stroke="#ffffff" stroke-width="2" stroke-dasharray="4,4" opacity="0.6" />
+  <circle cx="200" cy="200" r="142" fill="#092744" stroke="url(#gradGold)" stroke-width="3" />
+
+  <!-- Circular Text Path -->
+  <path id="textPathTop" d="M 50,200 A 150,150 0 1,1 350,200" fill="none" />
+  <text font-family="'Inter', 'Arial Black', sans-serif" font-size="16.5" font-weight="bold" fill="#ffffff" letter-spacing="3.5">
+    <textPath href="#textPathTop" startOffset="50%" text-anchor="middle">
+      IES PÚBLICO ALTO HUALLAGA
+    </textPath>
+  </text>
+
+  <path id="textPathBottom" d="M 350,200 A 150,150 0 0,1 50,200" fill="none" />
+  <text font-family="'Inter', 'Arial', sans-serif" font-size="14" font-weight="600" fill="#FCD34D" letter-spacing="4">
+    <textPath href="#textPathBottom" startOffset="50%" text-anchor="middle">
+      • TOCACHE - SAN MARTÍN •
+    </textPath>
+  </text>
+
+  <!-- Central Crest: Shield -->
+  <path d="M 200,90 Q 255,100 255,150 Q 255,230 200,265 Q 145,230 145,150 Q 145,100 200,90 Z" fill="#123B6D" stroke="url(#gradGold)" stroke-width="3" />
+
+  <!-- Greek Columns / Institutional Bank Symbol inside shield -->
+  <g transform="translate(160, 115) scale(0.8)" fill="#ffffff">
+    <!-- Pediment (Roof) -->
+    <polygon points="50,10 5,30 95,30" fill="url(#gradGold)" />
+    <!-- Architrave -->
+    <rect x="10" y="32" width="80" height="6" rx="2" fill="#ffffff" />
+    <!-- Columns -->
+    <rect x="15" y="40" width="10" height="40" rx="1" fill="#ffffff" />
+    <rect x="35" y="40" width="10" height="40" rx="1" fill="#ffffff" />
+    <rect x="55" y="40" width="10" height="40" rx="1" fill="#ffffff" />
+    <rect x="75" y="40" width="10" height="40" rx="1" fill="#ffffff" />
+    <!-- Base -->
+    <rect x="8" y="82" width="84" height="6" rx="2" fill="#ffffff" />
+    <rect x="2" y="90" width="96" height="8" rx="2" fill="url(#gradGold)" />
+  </g>
+
+  <!-- Technology Sparks / Digital Circuit Dots -->
+  <circle cx="150" cy="210" r="4" fill="#38BDF8" />
+  <line x1="150" y1="210" x2="168" y2="225" stroke="#38BDF8" stroke-width="2" />
+  <circle cx="168" cy="225" r="3" fill="#38BDF8" />
+
+  <circle cx="250" cy="210" r="4" fill="#38BDF8" />
+  <line x1="250" y1="210" x2="232" y2="225" stroke="#38BDF8" stroke-width="2" />
+  <circle cx="232" cy="225" r="3" fill="#38BDF8" />
+
+  <!-- Laurel Leaves on Sides -->
+  <g fill="url(#gradGold)" opacity="0.9">
+    <ellipse cx="120" cy="180" rx="6" ry="12" transform="rotate(-30 120 180)" />
+    <ellipse cx="115" cy="205" rx="6" ry="12" transform="rotate(-15 115 205)" />
+    <ellipse cx="118" cy="230" rx="6" ry="12" transform="rotate(5 118 230)" />
+
+    <ellipse cx="280" cy="180" rx="6" ry="12" transform="rotate(30 280 180)" />
+    <ellipse cx="285" cy="205" rx="6" ry="12" transform="rotate(15 285 205)" />
+    <ellipse cx="282" cy="230" rx="6" ry="12" transform="rotate(-5 282 230)" />
+  </g>
+
+  <!-- Golden Stars -->
+  <g fill="#FCD34D" transform="translate(193, 275) scale(0.7)">
+    <polygon points="10,1 4,19 19,7 1,7 16,19" />
+  </g>
+</svg>

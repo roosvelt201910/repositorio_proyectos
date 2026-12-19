@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="100%" height="100%">
+  <defs>
+    <linearGradient id="farGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0f766e"/>
+      <stop offset="100%" stop-color="#14b8a6"/>
+    </linearGradient>
+    <filter id="shadowFar" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="4" stdDeviation="6" flood-opacity="0.25"/>
+    </filter>
+  </defs>
+  <rect width="200" height="200" rx="40" fill="url(#farGrad)" filter="url(#shadowFar)"/>
+  <circle cx="100" cy="85" r="50" fill="#ffffff" fill-opacity="0.12"/>
+  <!-- Pharmacy Cross & Capsule -->
+  <!-- Cross -->
+  <path d="M92 55 h16 a4 4 0 0 1 4 4 v16 h16 a4 4 0 0 1 4 4 v16 a4 4 0 0 1 -4 4 h-16 v16 a4 4 0 0 1 -4 4 h-16 a4 4 0 0 1 -4 -4 v-16 h-16 a4 4 0 0 1 -4 -4 v-16 a4 4 0 0 1 4 -4 h16 v-16 a4 4 0 0 1 4 -4 z" fill="#ffffff"/>
+  <!-- Mortar pestle symbol inside -->
+  <circle cx="100" cy="87" r="8" fill="#0f766e"/>
+  <!-- Text Label -->
+  <text x="100" y="162" text-anchor="middle" font-family="'Segoe UI', Roboto, sans-serif" font-size="20" font-weight="900" fill="#ffffff" letter-spacing="3">FARMACIA</text>
+  <text x="100" y="178" text-anchor="middle" font-family="'Segoe UI', Roboto, sans-serif" font-size="9" font-weight="600" fill="#ccfbf1" letter-spacing="1">SALUD Y TÉCNICA</text>
+</svg>

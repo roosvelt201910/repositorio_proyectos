@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="100%" height="100%">
+  <defs>
+    <linearGradient id="agroGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#15803d"/>
+      <stop offset="100%" stop-color="#22c55e"/>
+    </linearGradient>
+    <filter id="shadowAgro" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="4" stdDeviation="6" flood-opacity="0.25"/>
+    </filter>
+  </defs>
+  <rect width="200" height="200" rx="40" fill="url(#agroGrad)" filter="url(#shadowAgro)"/>
+  <circle cx="100" cy="85" r="50" fill="#ffffff" fill-opacity="0.12"/>
+  <!-- Leaf / Plant symbol -->
+  <path d="M100 52 C70 52 60 85 64 114 C90 114 125 106 136 78 C136 62 120 52 100 52 Z" fill="#ffffff"/>
+  <path d="M68 114 C78 94 95 80 120 70" stroke="#15803d" stroke-width="4" stroke-linecap="round" fill="none"/>
+  <path d="M92 90 C84 82 82 76 80 70" stroke="#15803d" stroke-width="3" stroke-linecap="round" fill="none"/>
+  <!-- Text Label -->
+  <text x="100" y="162" text-anchor="middle" font-family="'Segoe UI', Roboto, sans-serif" font-size="20" font-weight="900" fill="#ffffff" letter-spacing="3">AGRO</text>
+  <text x="100" y="178" text-anchor="middle" font-family="'Segoe UI', Roboto, sans-serif" font-size="9" font-weight="600" fill="#dcfce7" letter-spacing="1">AGROPECUARIA</text>
+</svg>

@@ -1,0 +1,38 @@
+{
+    "name": "ies-alto-huallaga/repositorio-institucional",
+    "description": "Repositorio Institucional de Proyectos de Innovación y Aplicación Tecnológica - IES Alto Huallaga",
+    "type": "project",
+    "license": "proprietary",
+    "authors": [
+        {
+            "name": "IES Alto Huallaga",
+            "email": "repositorio@iesaltohuallaga.edu.pe"
+        }
+    ],
+    "require": {
+        "php": ">=8.2"
+    },
+    "require-dev": {},
+    "autoload": {
+        "psr-4": {
+            "App\\": "app/"
+        },
+        "files": [
+            "bootstrap/helpers.php"
+        ]
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Tests\\": "tests/"
+        }
+    },
+    "scripts": {
+        "migrate": "php database/cli.php migrate",
+        "seed": "php database/cli.php seed",
+        "test": "php tests/run_tests.php"
+    },
+    "config": {
+        "optimize-autoloader": true,
+        "sort-packages": true
+    }
+}
