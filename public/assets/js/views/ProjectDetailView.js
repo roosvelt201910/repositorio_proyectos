@@ -364,33 +364,15 @@ export default {
                                     <div class="fw-bold text-dark text-start mb-2" style="font-size: 0.95rem;">
                                         Ubicación del Repositorio
                                     </div>
-                                    <div class="core-map-container p-2 mx-auto">
-                                        <svg viewBox="0 0 240 180" class="w-100" style="max-height: 160px;">
-                                            <!-- Background map canvas -->
-                                            <rect width="240" height="180" fill="#f8fafc" rx="4"/>
-                                            <!-- Simplified Peru country shape -->
-                                            <path d="M 65,22 Q 100,28 130,20 Q 165,38 185,65 Q 198,105 178,135 Q 148,162 112,166 Q 88,152 72,122 Q 52,86 48,52 Z" 
-                                                  fill="#e2e8f0" stroke="#cbd5e1" stroke-width="1.2" />
-                                            <!-- Highlighted San Martín / Alto Huallaga region -->
-                                            <path d="M 98,68 Q 118,63 122,78 Q 116,98 102,93 Z" 
-                                                  fill="#d1d5db" stroke="#94a3b8" stroke-width="1" />
-                                            <!-- Grid lines -->
-                                            <line x1="20" y1="90" x2="220" y2="90" stroke="#f1f5f9" stroke-dasharray="3,3" />
-                                            <line x1="120" y1="20" x2="120" y2="160" stroke="#f1f5f9" stroke-dasharray="3,3" />
-                                            <!-- Green pulsing dot at Tocache (-8.18, -76.51) -->
-                                            <circle cx="110" cy="82" r="10" fill="rgba(25, 135, 84, 0.25)">
-                                                <animate attributeName="r" values="5;14;5" dur="2s" repeatCount="indefinite"/>
-                                                <animate attributeName="opacity" values="0.8;0;0.8" dur="2s" repeatCount="indefinite"/>
-                                            </circle>
-                                            <circle cx="110" cy="82" r="5" fill="#198754" stroke="#ffffff" stroke-width="2" />
-                                            <!-- Location label -->
-                                            <text x="124" y="84" font-size="8.5" font-weight="700" fill="#092744">Tocache</text>
-                                            <text x="124" y="94" font-size="6.5" fill="#64748b">IES Alto Huallaga</text>
-                                        </svg>
-                                        <div class="text-center text-muted mt-1" style="font-size: 0.74rem;">
-                                            <i class="bi bi-geo-alt-fill text-success me-1"></i> Tocache, San Martín — Perú
-                                        </div>
-                                    </div>
+                                    <figure class="core-map-container mx-auto mb-0">
+                                        <a href="https://www.openstreetmap.org/#map=14/-8.1888/-76.5103" target="_blank" rel="noopener noreferrer">
+                                            <img src="/repositorio/public/assets/img/mapa-tocache.png" width="480" height="320" alt="Mapa de referencia de Tocache, San Martín, Perú" class="w-100 d-block">
+                                        </a>
+                                        <figcaption class="text-center text-muted px-2 py-1" style="font-size: 0.74rem;">
+                                            <i class="bi bi-geo-alt-fill text-success me-1"></i>Tocache, San Martín — Perú
+                                            <span class="d-block" style="font-size: 0.65rem;">© colaboradores de OpenStreetMap</span>
+                                        </figcaption>
+                                    </figure>
                                 </div>
 
                                 <!-- 3. Quick Stats & Open Access Badges -->
