@@ -846,12 +846,19 @@ $colorApproved = $settings['color_approved'] ?? '#198754';
 
         .core-map-container {
             width: 100%;
-            max-width: 260px;
+            max-width: 220px;
             background: #f8fafc;
             border: 1px solid #e2e8f0;
             border-radius: 6px;
             overflow: hidden;
             position: relative;
+        }
+
+        .core-map-container img {
+            display: block;
+            width: 100%;
+            height: auto;
+            aspect-ratio: 720 / 760;
         }
 
         .core-map-pin {

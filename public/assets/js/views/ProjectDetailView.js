@@ -366,7 +366,7 @@ export default {
                                     </div>
                                     <figure class="core-map-container mx-auto mb-0">
                                         <a href="https://www.openstreetmap.org/relation/1971671" target="_blank" rel="noopener noreferrer">
-                                            <img src="/repositorio/public/assets/img/mapa-provincia-tocache.png" width="720" height="760" alt="Provincia de Tocache y sus distritos: Pólvora, Tocache, Santa Lucía, Shunte, Uchiza y Nuevo Progreso" class="w-100 d-block">
+                                            <img src="/repositorio/public/assets/img/mapa-provincia-tocache.png" width="720" height="760" alt="Provincia de Tocache y sus distritos: Pólvora, Tocache, Santa Lucía, Shunte, Uchiza y Nuevo Progreso">
                                         </a>
                                         <figcaption class="text-center text-muted px-2 py-1" style="font-size: 0.74rem;">
                                             <i class="bi bi-geo-alt-fill text-success me-1"></i>Provincia de Tocache, San Martín — Perú
