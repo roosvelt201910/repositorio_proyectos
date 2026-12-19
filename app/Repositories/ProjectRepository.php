@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Repositories;
 
+use App\Services\AcademicPolicy;
 use App\Services\Database;
 use App\Services\AuditService;
 use App\Services\StateMachineService;
@@ -11,6 +12,53 @@ use PDO;
 
 class ProjectRepository
 {
+    /** Los metadatos de control son privados y no se mezclan con Dublin Core. */
+    private static function attachAcademicData(array &$project, bool $details): void
+    {
+        $project['needs_regularization'] = !isset($project['academic_record'])
+            && in_array($project['status'], ['approved', 'under_evaluation'], true);
+        $record = json_decode($project['academic_record'] ?? '{}', true, 512, JSON_THROW_ON_ERROR);
+        unset($project['academic_record']);
+        $project['purpose'] = $record['purpose'] ?? '';
+        $project['is_degree'] = AcademicPolicy::isDegree($project);
+        if ($project['is_degree'] && !isset($record['purpose'])) {
+            $project['purpose'] = 'titulacion';
+        }
+        $project['purpose_label'] = AcademicPolicy::PURPOSES[$project['purpose']] ?? null;
+        $project['innovation_area'] = $record['innovation_area'] ?? '';
+        $project['innovation_area_label'] = AcademicPolicy::AREAS[$project['innovation_area']] ?? null;
+        if ($details) {
+            foreach (AcademicPolicy::DECLARATIONS as $key) {
+                $project[$key] = $record[$key] ?? false;
+            }
+            foreach ($project['authors'] as &$author) {
+                $author['academic_program_id'] = $record['programs'][$author['order_num'] - 1] ?? $project['academic_program_id'];
+            }
+        }
+    }
+
+    public static function record(int $id, string $element, array $value): void
+    {
+        Database::execute('INSERT INTO project_metadata (project_id, schema_element, value) VALUES (?, ?, ?)',
+            [$id, $element, json_encode($value, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE)]);
+    }
+
+    public static function lastRecord(int $id, string $element): array
+    {
+        $row = Database::queryOne('SELECT value FROM project_metadata WHERE project_id = ? AND schema_element = ? ORDER BY id DESC LIMIT 1', [$id, $element]);
+        return json_decode($row['value'] ?? '{}', true, 512, JSON_THROW_ON_ERROR);
+    }
+
+    /** Serializa las decisiones del comité, las correcciones y los envíos del mismo expediente. */
+    public static function locked(int $id, array $statuses): array
+    {
+        $row = Database::queryOne('SELECT status FROM projects WHERE id = ? FOR UPDATE', [$id]);
+        if (!$row || !in_array($row['status'], $statuses, true)) {
+            throw new \InvalidArgumentException('El expediente no existe o ya no admite esta operación. Actualice la lista.');
+        }
+        return self::findById($id);
+    }
+
     public static function search(
         array $filters = [],
         int $page = 1,
@@ -140,6 +188,7 @@ class ProjectRepository
                 p.id, p.uuid, p.code, p.title, p.alternative_title, p.abstract,
                 p.execution_year, p.publication_date, p.status, p.access_level,
                 p.views_count, p.downloads_count, p.license_type, p.created_at,
+                (SELECT value FROM project_metadata WHERE project_id = p.id AND schema_element = 'iah.academic' ORDER BY id DESC LIMIT 1) AS academic_record,
                 prog.name as program_name, prog.code as program_code,
                 comm.name as community_name, comm.slug as community_slug,
                 coll.name as collection_name, coll.slug as collection_slug,
@@ -194,12 +243,18 @@ class ProjectRepository
             $evaluators = $evalStmt->fetchAll(PDO::FETCH_GROUP | PDO::FETCH_ASSOC);
 
             foreach ($items as &$item) {
+                self::attachAcademicData($item, false);
                 $pid = $item['id'];
                 $item['authors'] = $authors[$pid] ?? [];
                 $item['advisors'] = $advisors[$pid] ?? [];
                 $item['keywords'] = $keywords[$pid] ?? [];
                 $item['evaluators'] = $evaluators[$pid] ?? [];
                 $item['evaluators_count'] = count($item['evaluators']);
+                $item['evaluations_count'] = count(array_filter($item['evaluators'], static fn($e) => $e['assignment_status'] === 'completed'));
+                if ($publicOnly) {
+                    unset($item['evaluators']);
+                    $item['authors'] = array_map(static fn($author) => array_intersect_key($author, ['full_name' => 1, 'is_main' => 1]), $item['authors']);
+                }
                 $item['main_file'] = isset($files[$pid][0]) ? $files[$pid][0] : null;
                 $item['persistent_uri'] = $item['handle_url'] ?? "http://localhost:8888/repositorio/public/handle/IAH/" . ($item['handle_identifier'] ?? $pid);
             }
@@ -220,6 +275,7 @@ class ProjectRepository
         $stmt = $pdo->prepare("
             SELECT
                 p.*,
+                (SELECT value FROM project_metadata WHERE project_id = p.id AND schema_element = 'iah.academic' ORDER BY id DESC LIMIT 1) AS academic_record,
                 prog.name as program_name, prog.code as program_code,
                 comm.name as community_name, comm.slug as community_slug,
                 coll.name as collection_name, coll.slug as collection_slug,
@@ -330,15 +386,17 @@ class ProjectRepository
 
             // Jurados Evaluadores Asignados
             $eaStmt = $pdo->prepare("
-                SELECT ea.*, u.first_name, u.last_name, u.email, u.dni
+                SELECT ea.*, u.first_name, u.last_name, u.email, u.dni, ev.result
                 FROM evaluation_assignments ea
                 JOIN users u ON u.id = ea.evaluator_id
+                LEFT JOIN evaluations ev ON ev.assignment_id = ea.id
                 WHERE ea.project_id = ?
                 ORDER BY ea.id ASC
             ");
             $eaStmt->execute([$id]);
             $project['evaluators'] = $eaStmt->fetchAll(PDO::FETCH_ASSOC);
         }
+        self::attachAcademicData($project, $includeDetails);
 
         return $project;
     }
@@ -425,7 +483,7 @@ class ProjectRepository
                 ?, ?, ?, ?, ?
             )");
 
-            $status = $data['status'] ?? StateMachineService::STATE_DRAFT;
+            $status = StateMachineService::STATE_DRAFT;
 
             $stmt->execute([
                 $uuid,
@@ -438,7 +496,7 @@ class ProjectRepository
                 $data['community_id'],
                 $data['collection_id'],
                 $data['project_type_id'],
-                $data['academic_period_id'] ?? null,
+                ($data['academic_period_id'] ?? null) ?: null,
                 $data['academic_cycle'] ?? 'VI',
                 $year,
                 $data['presentation_date'] ?? date('Y-m-d'),
@@ -471,59 +529,59 @@ class ProjectRepository
             $histStmt = $pdo->prepare("INSERT INTO project_status_history (project_id, user_id, previous_status, new_status, comments) VALUES (?, ?, NULL, ?, ?)");
             $histStmt->execute([$projectId, $userId, $status, 'Registro inicial del proyecto']);
 
-            // Insert Authors
-            if (!empty($data['authors']) && is_array($data['authors'])) {
-                $aStmt = $pdo->prepare("INSERT INTO project_authors (project_id, user_id, is_main, full_name, dni, student_code, email, institution, order_num) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)");
-                foreach ($data['authors'] as $idx => $author) {
-                    $aStmt->execute([
-                        $projectId,
-                        $author['user_id'] ?? null,
-                        !empty($author['is_main']) ? 1 : 0,
-                        $author['full_name'],
-                        $author['dni'] ?? null,
-                        $author['student_code'] ?? null,
-                        $author['email'] ?? null,
-                        $author['institution'] ?? 'IES Alto Huallaga',
-                        $idx + 1
-                    ]);
-                }
-            }
-
-            // Insert Advisors
-            if (!empty($data['advisors']) && is_array($data['advisors'])) {
-                $advStmt = $pdo->prepare("INSERT INTO project_advisors (project_id, user_id, advisor_type, full_name, dni, email, institution) VALUES (?, ?, ?, ?, ?, ?, ?)");
-                foreach ($data['advisors'] as $adv) {
-                    $advStmt->execute([
-                        $projectId,
-                        $adv['user_id'] ?? null,
-                        $adv['advisor_type'] ?? 'main',
-                        $adv['full_name'],
-                        $adv['dni'] ?? null,
-                        $adv['email'] ?? null,
-                        $adv['institution'] ?? 'IES Alto Huallaga'
-                    ]);
-                }
-            }
-
-            // Insert Keywords
-            if (!empty($data['keywords']) && is_array($data['keywords'])) {
-                $kwStmt = $pdo->prepare("INSERT INTO project_keywords (project_id, keyword, language) VALUES (?, ?, 'es')");
-                foreach ($data['keywords'] as $kw) {
-                    $kText = is_array($kw) ? ($kw['keyword'] ?? '') : (string)$kw;
-                    if (!empty(trim($kText))) {
-                        $kwStmt->execute([$projectId, trim($kText)]);
-                    }
-                }
-            }
-
+            self::saveParticipants($projectId, $data);
             AuditService::log($userId, 'project.create', 'projects', (string)$projectId, null, ['code' => $code, 'title' => $data['title']]);
-
             Database::commit();
             return $projectId;
         } catch (\Throwable $e) {
             Database::rollBack();
             throw $e;
         }
+    }
+
+    private static function saveParticipants(int $projectId, array $data): void
+    {
+        $pdo = Database::getConnection();
+        $record = [
+            'purpose' => $data['purpose'] ?? '',
+            'innovation_area' => $data['innovation_area'] ?? '',
+            'programs' => [],
+        ];
+        foreach (AcademicPolicy::DECLARATIONS as $key) {
+            $record[$key] = ($data[$key] ?? false) === true;
+        }
+        $aStmt = $pdo->prepare('INSERT INTO project_authors
+            (project_id, user_id, is_main, full_name, dni, student_code, email, institution, order_num)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)');
+        foreach ($data['authors'] ?? [] as $idx => $author) {
+            $record['programs'][] = (int)($author['academic_program_id'] ?? $data['academic_program_id']);
+            $aStmt->execute([
+                $projectId, $author['user_id'] ?? null, !empty($author['is_main']) ? 1 : 0,
+                trim($author['full_name']), $author['dni'] ?? null, $author['student_code'] ?? null,
+                $author['email'] ?? null, $author['institution'] ?? 'IES Alto Huallaga', $idx + 1,
+            ]);
+        }
+
+        $advStmt = $pdo->prepare('INSERT INTO project_advisors
+            (project_id, user_id, advisor_type, full_name, dni, email, institution) VALUES (?, ?, ?, ?, ?, ?, ?)');
+        foreach ($data['advisors'] ?? [] as $adv) {
+            if (trim($adv['full_name'] ?? '') === '') {
+                continue;
+            }
+            $advStmt->execute([
+                $projectId, $adv['user_id'] ?? null, $adv['advisor_type'] ?? 'main', trim($adv['full_name']),
+                $adv['dni'] ?? null, $adv['email'] ?? null, $adv['institution'] ?? 'IES Alto Huallaga',
+            ]);
+        }
+
+        $kwStmt = $pdo->prepare("INSERT INTO project_keywords (project_id, keyword, language) VALUES (?, ?, 'es')");
+        foreach ($data['keywords'] ?? [] as $kw) {
+            $text = trim(is_array($kw) ? $kw['keyword'] : $kw);
+            if ($text !== '') {
+                $kwStmt->execute([$projectId, $text]);
+            }
+        }
+        self::record($projectId, 'iah.academic', $record);
     }
 
     public static function update(int $id, array $data, int $userId): bool
@@ -550,14 +608,20 @@ class ProjectRepository
             }
         }
 
-        if (empty($fields)) {
-            return false;
+        // El controlador ya bloqueó el borrador y combinó los datos de una edición parcial.
+        if (isset($params['academic_period_id']) && $params['academic_period_id'] === '') {
+            $params['academic_period_id'] = null;
         }
-
         $params['id'] = $id;
         $sql = "UPDATE projects SET " . implode(', ', $fields) . ", updated_at = NOW() WHERE id = :id";
         $stmt = $pdo->prepare($sql);
         $res = $stmt->execute($params);
+
+        foreach (['project_authors', 'project_advisors', 'project_keywords'] as $table) {
+            Database::execute("DELETE FROM $table WHERE project_id = ?", [$id]);
+        }
+        Database::execute("DELETE FROM project_metadata WHERE project_id = ? AND schema_element = 'iah.academic'", [$id]);
+        self::saveParticipants($id, $data);
 
         AuditService::log($userId, 'project.update', 'projects', (string)$id, null, ['updated_fields' => array_keys($params)]);
         return $res;

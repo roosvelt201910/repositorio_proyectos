@@ -123,7 +123,7 @@ export default {
                                         <h6 class="fw-bold mb-0">Asistente de Registro (Wizard)</h6>
                                     </div>
                                     <p class="small text-muted mb-0">
-                                        Inicia sesión con tu correo institucional y accede a "Registrar Proyecto". Completa los 4 pasos: Datos Generales, Coautores y Asesor, Carga de Archivos y Aceptación de Licencia CC BY 4.0.
+                                        En «Registrar Proyecto» completa los seis pasos: información general y finalidad, participantes, descripción técnica, documentos, derechos y revisión final. Puedes guardar un borrador antes de enviar.
                                     </p>
                                 </div>
                             </div>
@@ -145,7 +145,7 @@ export default {
                                         <h6 class="fw-bold mb-0">Publicación y Handle Persistente</h6>
                                     </div>
                                     <p class="small text-muted mb-0">
-                                        Tras la aprobación formal por los 3 jurados docentes y el visto bueno de administración, tu proyecto se publicará con un URI persistente oficial para trámites de titulación profesional.
+                                        Tras el dictamen colegiado y la autorización administrativa se asigna un identificador persistente. En titulación deben constar las referencias del acta y la grabación. El depósito no equivale a obtener el título.
                                     </p>
                                 </div>
                             </div>
@@ -172,7 +172,7 @@ export default {
                         <div class="p-4 border rounded-3 bg-light mb-3">
                             <h5 class="fw-bold text-iah-primary mb-2">Rol del Jurado Evaluador Colegiado</h5>
                             <p class="small text-muted mb-3">
-                                Comité de 3 docentes que evalúan con la <strong>Rúbrica Institucional</strong> (escala vigesimal de 0 a 20 pts, nota mínima aprobatoria de 13.00 pts).
+                                Evalúa con la <strong>rúbrica institucional</strong>. Para el trabajo de aplicación profesional se designan de 3 a 5 jurados de especialidades vinculadas, con representación del sector productivo en formación dual o alternancia.
                             </p>
                             <div class="row g-3">
                                 <div class="col-md-4">

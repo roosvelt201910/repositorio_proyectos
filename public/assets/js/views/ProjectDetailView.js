@@ -29,9 +29,6 @@ export default {
             try {
                 const res = await apiClient.get(`/projects/${id}`);
                 project.value = res.data?.data;
-                if (project.value && project.value.files && project.value.files.length > 0) {
-                    currentPdfUrl.value = `${API_BASE}/files/${project.value.files[0].id}/view`;
-                }
             } catch (err) {
                 console.error("Error al cargar proyecto:", err);
                 error.value = err.response?.data?.message || 'No fue posible cargar el proyecto solicitado.';
@@ -42,7 +39,7 @@ export default {
 
         const mainFile = computed(() => {
             if (!project.value?.files || project.value.files.length === 0) return null;
-            return project.value.files[0];
+            return project.value.files.find(file => file.file_category === 'final_report') || null;
         });
 
         const mainFileSize = computed(() => {
@@ -121,8 +118,10 @@ export default {
             return false;
         });
 
+        const canRead = computed(() => accessInfo.value.isOpen || isAdminOrAuthor.value ||
+            project.value?.evaluators?.some(member => member.evaluator_id == currentUser.value?.id));
         const handleCoverClick = () => {
-            if (accessInfo.value.isOpen) {
+            if (canRead.value) {
                 openMainFileViewer();
             } else {
                 showCoverModal.value = true;
@@ -156,65 +155,54 @@ export default {
         };
 
         const downloadMainFile = () => {
-            if (!accessInfo.value.isOpen && !isAdminOrAuthor.value) {
-                Swal.fire({
-                    icon: 'warning',
-                    title: 'Acceso Cerrado / Restringido',
-                    text: 'Este proyecto cuenta con Acceso Cerrado. La descarga del documento no está disponible para consulta pública.',
-                    confirmButtonColor: '#123B6D'
-                });
-                return;
-            }
             if (mainFile.value) {
-                window.open(`${API_BASE}/files/${mainFile.value.id}/download`, '_blank');
+                downloadFile(mainFile.value.id);
             } else {
                 Swal.fire('Documento en Trámite', 'El archivo PDF principal aún no está disponible para descarga directa.', 'info');
             }
         };
 
-        const downloadFile = (fileId) => {
-            if (!accessInfo.value.isOpen && !isAdminOrAuthor.value) {
-                Swal.fire({
-                    icon: 'warning',
-                    title: 'Acceso Cerrado',
-                    text: 'La descarga de este archivo está restringida.',
-                    confirmButtonColor: '#123B6D'
-                });
-                return;
+        // El visor y las descargas de expedientes en trámite necesitan la sesión de la API.
+        const downloadFile = async (fileId) => {
+            try {
+                const { data } = await apiClient.get('/files/' + fileId + '/download', { responseType: 'blob' });
+                const file = project.value.files.find(f => f.id == fileId);
+                exportFile(data, file?.original_name || 'documento.pdf', data.type);
+            } catch {
+                Swal.fire('Documento no disponible', 'No se pudo descargar el archivo con su perfil actual.', 'warning');
             }
-            window.open(`${API_BASE}/files/${fileId}/download`, '_blank');
         };
 
         const openMainFileViewer = () => {
-            if (!accessInfo.value.isOpen && !isAdminOrAuthor.value) {
-                Swal.fire({
-                    icon: 'info',
-                    title: 'Acceso Cerrado',
-                    text: 'Este proyecto cuenta con Acceso Cerrado. Solo se exhibe la carátula, resumen y abstract institucional.',
-                    confirmButtonColor: '#123B6D'
-                });
-                return;
-            }
             if (mainFile.value) {
-                currentPdfUrl.value = `${API_BASE}/files/${mainFile.value.id}/view`;
-                showPdfModal.value = true;
+                openPdfViewer(mainFile.value.id);
             } else {
                 Swal.fire('Aviso', 'No hay archivo PDF disponible para visualización.', 'info');
             }
         };
 
-        const openPdfViewer = (fileId) => {
-            if (!accessInfo.value.isOpen && !isAdminOrAuthor.value) {
-                Swal.fire({
-                    icon: 'info',
-                    title: 'Acceso Cerrado',
-                    text: 'El visor completo está restringido para este proyecto.',
-                    confirmButtonColor: '#123B6D'
-                });
-                return;
+        const releasePdf = () => {
+            if (currentPdfUrl.value.startsWith('blob:')) URL.revokeObjectURL(currentPdfUrl.value);
+            currentPdfUrl.value = '';
+        };
+        Vue.onBeforeUnmount(releasePdf);
+        Vue.watch(showPdfModal, shown => { if (!shown) releasePdf(); });
+        const openPdfViewer = async (fileId) => {
+            try {
+                const file = project.value.files.find(f => f.id == fileId);
+                const open = project.value.status === 'published' && accessInfo.value.isOpen && file?.access_level === 'public';
+                const url = open
+                    ? `${API_BASE}/files/${fileId}/view`
+                    : URL.createObjectURL(await apiClient.get('/files/' + fileId + '/view', { responseType: 'blob' }).then(({ data }) => {
+                        if (data.type !== 'application/pdf') throw new Error('Formato no válido');
+                        return data;
+                    }));
+                releasePdf();
+                currentPdfUrl.value = url;
+                showPdfModal.value = true;
+            } catch {
+                Swal.fire('Documento no disponible', 'No se pudo abrir el PDF con su perfil actual.', 'warning');
             }
-            currentPdfUrl.value = `${API_BASE}/files/${fileId}/view`;
-            showPdfModal.value = true;
         };
 
         const exportFile = (content, filename, mimeType) => {
@@ -224,7 +212,7 @@ export default {
             a.href = url;
             a.download = filename;
             a.click();
-            URL.revokeObjectURL(url);
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
         };
 
         const exportBibTex = () => {
@@ -264,6 +252,7 @@ export default {
             authorsText,
             advisorsText,
             accessInfo,
+            canRead,
             isAdminOrAuthor,
             handleCoverClick,
             showPdfModal,
@@ -437,6 +426,10 @@ export default {
                                 <span class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25">
                                     Año {{ project.execution_year }}
                                 </span>
+                                <span v-if="project.purpose_label" class="badge text-bg-primary text-wrap">{{ project.purpose_label }}</span>
+                                <span v-if="project.innovation_area_label" class="badge bg-light text-dark border">
+                                    Mejora: {{ project.innovation_area_label }}
+                                </span>
                             </div>
 
                             <!-- Title -->
@@ -455,6 +448,26 @@ export default {
                                 </span>
                             </div>
 
+                            <details v-if="project.academic_review" class="border rounded-3 p-3 mb-3 text-break">
+                                <summary class="fw-semibold">Control interno de titulación · Solo gestión académica</summary>
+                                <ul class="mt-2 mb-1">
+                                    <li v-for="author in project.authors" :key="author.id">{{ author.full_name }} · {{ author.program_name }}</li>
+                                </ul>
+                                <p v-if="project.academic_review.report_ref" class="mt-2 mb-1">Última verificación de originalidad: {{ project.academic_review.report_ref }}
+                                    ({{ project.academic_review.similarity }} % de similitud). Formación: {{ project.academic_review.training_mode }}.</p>
+                                <p v-if="project.defense?.act_ref" class="mb-0">
+                                    Acta aprobatoria: {{ project.defense.act_ref }}. Grabación en custodia: {{ project.defense.recording_ref }}.
+                                </p>
+                            </details>
+                            <section v-if="isAdminOrAuthor && ['draft', 'observed'].includes(project.status)" class="p-3 rounded-3 border bg-light mb-3">
+                                <h3 class="h6">{{ project.status === 'draft' ? 'Borrador' : 'Expediente con observaciones' }}</h3>
+                                <p v-for="obs in project.observations" :key="obs.id" class="small">{{ obs.observation_text }}</p>
+                                <p v-for="ev in project.evaluations" :key="ev.id" class="small">{{ ev.general_comments }} {{ ev.recommendation }}</p>
+                                <router-link :to="{path: '/registro-proyecto', query: {editar: project.id}}" class="btn btn-iah-primary">
+                                    Revisar y completar expediente
+                                </router-link>
+                            </section>
+
                             <!-- Access Notice for Closed / Restricted Projects -->
                             <div v-if="!accessInfo.isOpen" class="alert alert-danger bg-danger bg-opacity-10 border border-danger border-opacity-25 rounded-3 d-flex align-items-center gap-3 py-2 px-3 mb-3">
                                 <i class="bi bi-lock-fill text-danger fs-3 flex-shrink-0"></i>
@@ -467,13 +480,13 @@ export default {
                             <!-- Action Buttons Bar -->
                             <div class="d-flex flex-wrap align-items-center gap-2 mb-4 pb-2">
                                 <!-- Get PDF Button (ONLY for Open Access) -->
-                                <button v-if="accessInfo.isOpen" @click="downloadMainFile()" class="core-btn-pdf">
+                                <button v-if="canRead && mainFile" @click="downloadMainFile()" class="core-btn-pdf">
                                     <i class="bi bi-file-earmark-pdf-fill"></i>
                                     <span>Descargar PDF ({{ mainFileSize }})</span>
                                 </button>
 
                                 <!-- Read Online in Embedded Viewer (ONLY for Open Access) -->
-                                <button v-if="accessInfo.isOpen" @click="openMainFileViewer()" class="btn btn-outline-secondary btn-sm d-inline-flex align-items-center gap-1 px-3 py-2" style="font-weight: 550; border-radius: 5px;">
+                                <button v-if="canRead && mainFile" @click="openMainFileViewer()" class="btn btn-outline-secondary btn-sm d-inline-flex align-items-center gap-1 px-3 py-2" style="font-weight: 550; border-radius: 5px;">
                                     <i class="bi bi-eye"></i>
                                     <span>Ver en línea</span>
                                 </button>
@@ -636,7 +649,7 @@ export default {
                             </div>
 
                             <!-- EXPANDABLE ACCORDION FOR COMPLETE TECHNICAL DOSSIER (ONLY WHEN OPEN ACCESS) -->
-                            <div v-if="accessInfo.isOpen" class="mt-4 pt-3 border-top">
+                            <div v-if="canRead" class="mt-4 pt-3 border-top">
                                 <button
                                     class="btn btn-outline-primary btn-sm rounded-pill px-3 fw-semibold d-inline-flex align-items-center gap-1"
                                     @click="showTechnicalDetails = !showTechnicalDetails"
@@ -702,6 +715,10 @@ export default {
                                         <div v-if="project.methodology" class="col-12">
                                             <h6 class="fw-bold text-dark mb-1">Metodología Aplicada:</h6>
                                             <p class="text-secondary small mb-0">{{ project.methodology }}</p>
+                                        </div>
+                                        <div v-if="project.solution_description" class="col-12">
+                                            <h6 class="fw-bold text-dark mb-1">Solución o mejora propuesta:</h6>
+                                            <p class="text-secondary small mb-0">{{ project.solution_description }}</p>
                                         </div>
                                         <div v-if="project.technologies_used" class="col-12">
                                             <h6 class="fw-bold text-dark mb-1">Tecnologías y Herramientas:</h6>

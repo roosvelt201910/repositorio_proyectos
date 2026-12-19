@@ -31,14 +31,23 @@ export default {
         const showReviewModal = ref(false);
         const showPublishModal = ref(false);
         const selectedProject = ref(null);
+        const isSavingDecision = ref(false);
         const reviewForm = reactive({
             action: 'pass',
             comment: '',
             observation_title: '',
             observation_text: ''
         });
+        const degreeReview = reactive({
+            training_mode: '',
+            similarity: '',
+            report_ref: '',
+            eligibility_verified: false
+        });
         const publishForm = reactive({
-            notes: 'Publicación oficial autorizada según resolución académica.'
+            notes: '',
+            act_ref: '',
+            recording_ref: ''
         });
 
         // -------------------------------------------------------------
@@ -49,6 +58,7 @@ export default {
         const assignedJuradosList = ref([]);
         const availableEvaluators = ref([]);
         const isLoadingJurados = ref(false);
+        const juradosLoadFailed = ref(false);
         const isSavingAssignment = ref(false);
         const assignForm = reactive({
             evaluator_id: '',
@@ -138,6 +148,16 @@ export default {
         // DATA FETCHING METHODS
         // =============================================================
 
+        const showProjectError = (err, fallback, privateRefs = []) => {
+            const data = err.response?.data;
+            const details = Object.values(data?.errors || {}).flat().join(' ');
+            let text = details || data?.message || fallback;
+            for (const value of privateRefs) {
+                if (value) text = text.replaceAll(value, '[referencia privada]');
+            }
+            Swal.fire({ title: 'Error', text, icon: 'error' });
+        };
+
         const setTab = (tab) => {
             activeTab.value = tab;
             if (tab === 'overview') {
@@ -175,6 +195,22 @@ export default {
             }
         };
 
+        const exportProjects = async () => {
+            try {
+                const { data } = await apiClient.get('/reports/export-projects', {
+                    params: { status: statusFilter.value || undefined, q: searchTerm.value || undefined },
+                    responseType: 'blob'
+                });
+                const link = document.createElement('a');
+                link.href = URL.createObjectURL(data);
+                link.download = 'proyectos-ies-alto-huallaga.csv';
+                link.click();
+                setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+            } catch {
+                Swal.fire('Reporte no disponible', 'No se pudo exportar el reporte académico. Verifique sus permisos.', 'warning');
+            }
+        };
+
         const fetchProjects = async (page = 1) => {
             currentPage.value = page;
             const params = {
@@ -190,7 +226,7 @@ export default {
                 projects.value = res.data?.data || [];
                 totalProjects.value = res.data?.meta?.total || 0;
             } catch (err) {
-                console.error("Error al listar proyectos:", err);
+                showProjectError(err, 'No fue posible listar los expedientes.');
             }
         };
 
@@ -525,47 +561,130 @@ export default {
         };
 
         // --- PROJECTS REVIEW / PUBLISH ---
+        const isReviewable = (proj) => ['submitted', 'under_review', 'corrected'].includes(proj?.status);
+        const committeeRequirement = (proj) => proj.is_degree
+            ? 'De 3 a 5 integrantes de especialidades vinculadas al trabajo. En formación dual o alternancia, al menos un representante del sector productivo afín.'
+            : 'Al menos un evaluador.';
+        const validCommitteeSize = (proj, count) => proj.is_degree ? count >= 3 && count <= 5 : count >= 1;
+        const committeeWarning = computed(() => {
+            const proj = selectedProject.value;
+            if (!proj || reviewForm.action !== 'pass') return '';
+            if (!validCommitteeSize(proj, proj.evaluators_count)) {
+                return 'Revise la designación de jurados. ' + committeeRequirement(proj);
+            }
+            const members = proj.evaluators || [];
+            if (new Set(members.map(member => String(member.evaluator_id))).size !== members.length) {
+                return 'Cada integrante del jurado debe ser un evaluador distinto.';
+            }
+            if (proj.is_degree && ['dual', 'alternancia'].includes(degreeReview.training_mode)
+                && !members.some(member => member.jury_role === 'Representante del sector productivo')) {
+                return 'Designe al menos un representante del sector productivo afín antes de pasar a evaluación.';
+            }
+            return '';
+        });
+
+        const requestRegularization = async (proj) => {
+            if (!proj.needs_regularization || isSavingDecision.value) return;
+            const { isConfirmed } = await Swal.fire({
+                title: '¿Devolver el expediente al responsable?',
+                text: 'El expediente ' + proj.code + ' es anterior al registro académico. Pasará a observado y requerirá completar los datos, una nueva revisión y nuevos dictámenes.',
+                icon: 'warning', showCancelButton: true, focusCancel: true,
+                confirmButtonText: 'Solicitar regularización', cancelButtonText: 'Cancelar'
+            });
+            if (!isConfirmed) return;
+            isSavingDecision.value = true;
+            try {
+                await apiClient.post(`/projects/${proj.id}/review`, { action: 'regularize' });
+                await fetchDashboardData();
+            } catch (err) {
+                showProjectError(err, 'No se pudo solicitar la regularización.');
+            } finally {
+                isSavingDecision.value = false;
+            }
+        };
+
         const openReviewModal = (proj) => {
+            if (!isReviewable(proj)) return;
             selectedProject.value = proj;
             reviewForm.action = 'pass';
             reviewForm.comment = '';
             reviewForm.observation_title = '';
             reviewForm.observation_text = '';
+            degreeReview.training_mode = '';
+            degreeReview.similarity = '';
+            degreeReview.report_ref = '';
+            degreeReview.eligibility_verified = false;
             showReviewModal.value = true;
         };
 
         const submitReview = async () => {
-            if (!selectedProject.value) return;
+            const proj = selectedProject.value;
+            if (!isReviewable(proj) || isSavingDecision.value) return;
+            if (committeeWarning.value) {
+                Swal.fire('Revise el comité', committeeWarning.value, 'warning');
+                return;
+            }
+            const payload = { action: reviewForm.action, comment: reviewForm.comment };
+            if (reviewForm.action === 'observe') {
+                payload.observation_title = reviewForm.observation_title;
+                payload.observation_text = reviewForm.observation_text;
+            } else if (proj.is_degree && reviewForm.action === 'pass') {
+                const { training_mode, similarity, report_ref, eligibility_verified } = degreeReview;
+                if (!['regular', 'dual', 'alternancia'].includes(training_mode) || !Number.isFinite(similarity)
+                    || similarity < 0 || similarity > 25 || !report_ref.trim() || !eligibility_verified) {
+                    Swal.fire('Verificación incompleta', 'Revise la modalidad, la similitud (0 a 25 %), el informe y los requisitos de titulación.', 'warning');
+                    return;
+                }
+                Object.assign(payload, degreeReview, { report_ref: report_ref.trim() });
+            }
+            isSavingDecision.value = true;
             try {
-                await apiClient.post(`/projects/${selectedProject.value.id}/review`, reviewForm);
+                await apiClient.post(`/projects/${proj.id}/review`, payload);
                 showReviewModal.value = false;
                 Swal.fire('Revisión Registrada', 'El estado del expediente fue actualizado.', 'success');
                 fetchDashboardData();
             } catch (err) {
-                Swal.fire('Error', err.response?.data?.message || 'No fue posible registrar la revisión.', 'error');
+                showProjectError(err, 'No fue posible registrar la revisión.', [payload.report_ref]);
+            } finally {
+                isSavingDecision.value = false;
             }
         };
 
         const openPublishModal = (proj) => {
             selectedProject.value = proj;
             publishForm.notes = 'Publicación oficial autorizada según resolución académica.';
+            publishForm.act_ref = '';
+            publishForm.recording_ref = '';
             showPublishModal.value = true;
         };
 
         const submitPublish = async () => {
-            if (!selectedProject.value) return;
+            const proj = selectedProject.value;
+            if (proj?.status !== 'approved' || isSavingDecision.value) return;
+            const payload = { notes: publishForm.notes };
+            if (proj.is_degree) {
+                payload.act_ref = publishForm.act_ref.trim();
+                payload.recording_ref = publishForm.recording_ref.trim();
+                if (!payload.act_ref || !payload.recording_ref || /(?:https?:)?\/\/|www\./i.test(payload.recording_ref)) {
+                    Swal.fire('Revise las referencias', 'Indique el acta y el código interno de la grabación, sin enlaces públicos.', 'warning');
+                    return;
+                }
+            }
+            isSavingDecision.value = true;
             try {
-                const res = await apiClient.post(`/projects/${selectedProject.value.id}/publish`, publishForm);
+                const res = await apiClient.post(`/projects/${proj.id}/publish`, payload);
                 showPublishModal.value = false;
                 const handle = res.data?.data?.handle_identifier;
                 Swal.fire({
                     title: '¡Proyecto Publicado!',
-                    html: `El proyecto ahora está disponible públicamente.<br><br><strong>Identificador Handle:</strong><br><span class="badge bg-primary fs-6 p-2">${handle || 'Generado'}</span>`,
+                    text: `El proyecto ahora está disponible públicamente. Identificador Handle: ${handle || 'Generado'}`,
                     icon: 'success'
                 });
                 fetchDashboardData();
             } catch (err) {
-                Swal.fire('Error', err.response?.data?.message || 'Error al publicar el proyecto.', 'error');
+                showProjectError(err, 'Error al publicar el proyecto.', [payload.act_ref, payload.recording_ref]);
+            } finally {
+                isSavingDecision.value = false;
             }
         };
 
@@ -575,6 +694,7 @@ export default {
                 approved: 'bg-iah-primary',
                 under_evaluation: 'bg-info text-dark',
                 under_review: 'bg-primary',
+                corrected: 'bg-info text-dark',
                 observed: 'bg-warning text-dark',
                 submitted: 'bg-secondary',
                 draft: 'bg-light text-dark border',
@@ -589,6 +709,7 @@ export default {
                 approved: 'Aprobado',
                 under_evaluation: 'En Evaluación',
                 under_review: 'En Revisión',
+                corrected: 'Corregido',
                 observed: 'Observado',
                 submitted: 'Enviado',
                 draft: 'Borrador',
@@ -597,8 +718,20 @@ export default {
             return map[status] || status;
         };
 
+        const canEditCommittee = computed(() => canAssignJurados.value && isReviewable(currentAssignProject.value)
+            && !isLoadingJurados.value && !juradosLoadFailed.value);
+        const canAddMember = computed(() => canEditCommittee.value
+            && (!currentAssignProject.value.is_degree || assignedJuradosList.value.length < 5));
+        const unassignedEvaluators = computed(() => {
+            const assignedIds = new Set(assignedJuradosList.value.map(member => String(member.evaluator_id)));
+            return availableEvaluators.value.filter(ev => !assignedIds.has(String(ev.id)));
+        });
+        const canRemoveMember = (member) => canEditCommittee.value && !isSavingAssignment.value
+            && !member.evaluation_id && !member.result && member.status !== 'completed';
+
         const openAssignJuradosModal = (proj) => {
             currentAssignProject.value = proj;
+            assignedJuradosList.value = [];
             assignForm.evaluator_id = '';
             assignForm.jury_role = 'Presidente del Jurado';
             const defaultDate = new Date();
@@ -607,21 +740,25 @@ export default {
             assignForm.notes = '';
             showAssignModal.value = true;
             fetchProjectJurados(proj.id);
-            if (availableEvaluators.value.length === 0) {
+            if (isReviewable(proj) && availableEvaluators.value.length === 0) {
                 fetchAvailableEvaluators();
             }
         };
 
         const fetchProjectJurados = async (projectId) => {
             isLoadingJurados.value = true;
+            juradosLoadFailed.value = false;
             try {
                 const res = await apiClient.get(`/projects/${projectId}/evaluators`);
+                if (projectId !== currentAssignProject.value?.id) return;
                 assignedJuradosList.value = res.data?.data || [];
             } catch (err) {
-                console.error('Error al cargar jurados:', err);
+                if (projectId !== currentAssignProject.value?.id) return;
+                juradosLoadFailed.value = true;
+                showProjectError(err, 'No fue posible cargar el comité.');
                 assignedJuradosList.value = [];
             } finally {
-                isLoadingJurados.value = false;
+                if (projectId === currentAssignProject.value?.id) isLoadingJurados.value = false;
             }
         };
 
@@ -630,16 +767,16 @@ export default {
                 const res = await apiClient.get('/evaluators');
                 availableEvaluators.value = res.data?.data || [];
             } catch (err) {
-                console.error('Error al obtener lista de evaluadores:', err);
+                showProjectError(err, 'No fue posible cargar los evaluadores disponibles.');
             }
         };
 
         const saveJuradoAssignment = async () => {
-            if (!assignForm.evaluator_id) {
-                Swal.fire('Docente Requerido', 'Seleccione un docente o evaluador para asignarlo al comité.', 'warning');
+            if (!canAddMember.value || isSavingAssignment.value) return;
+            if (!unassignedEvaluators.value.some(ev => String(ev.id) === String(assignForm.evaluator_id))) {
+                Swal.fire('Evaluador no disponible', 'Seleccione un evaluador que no forme parte del comité.', 'warning');
                 return;
             }
-            if (!currentAssignProject.value) return;
 
             isSavingAssignment.value = true;
             try {
@@ -661,15 +798,16 @@ export default {
                 assignForm.evaluator_id = '';
                 assignForm.notes = '';
                 await fetchProjectJurados(currentAssignProject.value.id);
-                fetchProjects(currentPage.value);
+                await fetchProjects(currentPage.value);
             } catch (err) {
-                Swal.fire('Error', err.response?.data?.message || 'Error al asignar jurado.', 'error');
+                showProjectError(err, 'Error al asignar jurado.');
             } finally {
                 isSavingAssignment.value = false;
             }
         };
 
-        const deleteJuradoAssignment = async (assignmentId) => {
+        const deleteJuradoAssignment = async (member) => {
+            if (!canRemoveMember(member)) return;
             const confirm = await Swal.fire({
                 title: '¿Remover Jurado?',
                 text: 'Se eliminará la designación de este jurado evaluador para el proyecto.',
@@ -680,15 +818,18 @@ export default {
                 cancelButtonText: 'Cancelar'
             });
 
-            if (!confirm.isConfirmed) return;
+            if (!confirm.isConfirmed || !canRemoveMember(member)) return;
 
+            isSavingAssignment.value = true;
             try {
-                await apiClient.delete(`/projects/${currentAssignProject.value.id}/evaluators/${assignmentId}`);
+                await apiClient.delete(`/projects/${currentAssignProject.value.id}/evaluators/${member.assignment_id}`);
                 Swal.fire('Removido', 'La designación de jurado fue eliminada.', 'success');
                 await fetchProjectJurados(currentAssignProject.value.id);
-                fetchProjects(currentPage.value);
+                await fetchProjects(currentPage.value);
             } catch (err) {
-                Swal.fire('Error', err.response?.data?.message || 'Error al remover jurado.', 'error');
+                showProjectError(err, 'Error al remover jurado.');
+            } finally {
+                isSavingAssignment.value = false;
             }
         };
 
@@ -710,11 +851,19 @@ export default {
             showReviewModal,
             showPublishModal,
             selectedProject,
+            isReviewable,
+            requestRegularization,
+            isSavingDecision,
+            committeeWarning,
+            committeeRequirement,
+            validCommitteeSize,
             reviewForm,
+            degreeReview,
             publishForm,
             monthChartCanvas,
             progChartCanvas,
             fetchProjects,
+            exportProjects,
             openReviewModal,
             submitReview,
             openPublishModal,
@@ -732,8 +881,11 @@ export default {
             showAssignModal,
             currentAssignProject,
             assignedJuradosList,
-            availableEvaluators,
+            unassignedEvaluators,
+            canAddMember,
+            canRemoveMember,
             isLoadingJurados,
+            juradosLoadFailed,
             isSavingAssignment,
             assignForm,
             openAssignJuradosModal,
@@ -806,9 +958,9 @@ export default {
                         <button @click="openProfileModal()" class="btn btn-outline-primary rounded-pill px-3">
                             <i class="bi bi-person-gear me-1"></i> Mi Perfil
                         </button>
-                        <a :href="API_BASE + '/reports/export-projects'" target="_blank" class="btn btn-outline-success rounded-pill px-3">
-                            <i class="bi bi-file-earmark-excel me-1"></i> Exportar a Excel
-                        </a>
+                        <button type="button" @click="exportProjects" class="btn btn-outline-success rounded-pill px-3">
+                            <i class="bi bi-file-earmark-excel me-1"></i> Exportar reporte CSV
+                        </button>
                         <router-link to="/registro-proyecto" class="btn btn-iah-primary rounded-pill px-3">
                             <i class="bi bi-plus-circle me-1"></i> Nuevo Proyecto
                         </router-link>
@@ -966,6 +1118,7 @@ export default {
                                     <option value="submitted">Enviados (Nuevos)</option>
                                     <option value="under_review">En Revisión Documental</option>
                                     <option value="observed">Observados</option>
+                                    <option value="corrected">Corregidos</option>
                                     <option value="under_evaluation">En Evaluación</option>
                                     <option value="approved">Aprobados</option>
                                     <option value="published">Publicados</option>
@@ -1008,6 +1161,7 @@ export default {
                                             <router-link :to="'/proyecto/' + proj.id" class="text-decoration-none fw-semibold text-dark hover-primary" style="display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; max-width: 380px;">
                                                 {{ proj.title }}
                                             </router-link>
+                                            <div class="small text-muted">{{ proj.purpose_label }}</div>
                                         </td>
                                         <td>
                                             <span class="badge bg-light text-dark border">{{ proj.program_code }}</span>
@@ -1023,7 +1177,7 @@ export default {
                                             </span>
                                             <div v-if="proj.evaluators_count > 0" class="mt-1" style="font-size: 0.72rem;">
                                                 <span class="badge bg-primary-subtle text-primary border border-primary border-opacity-25 px-2 py-0">
-                                                    <i class="bi bi-award-fill me-1"></i>{{ proj.evaluators_count }} jurado(s)
+                                                    <i class="bi bi-award-fill me-1"></i>Dictámenes: {{ proj.evaluations_count }} / {{ proj.evaluators_count }}
                                                 </span>
                                             </div>
                                         </td>
@@ -1032,14 +1186,17 @@ export default {
                                             <router-link :to="'/proyecto/' + proj.id" class="btn btn-sm btn-outline-secondary rounded-pill me-1" title="Ver ficha">
                                                 <i class="bi bi-eye"></i>
                                             </router-link>
-                                            <button v-if="canAssignJurados" @click="openAssignJuradosModal(proj)" class="btn btn-sm btn-outline-primary rounded-pill me-1" title="Asignar comité de jurados evaluadores">
+                                            <button v-if="canAssignJurados && (isReviewable(proj) || proj.evaluators_count > 0)" @click="openAssignJuradosModal(proj)" class="btn btn-sm btn-outline-primary rounded-pill me-1" title="Ver comité de jurados evaluadores">
                                                 <i class="bi bi-award-fill me-1"></i> Jurados
                                                 <span v-if="proj.evaluators_count > 0" class="badge bg-primary text-white ms-1 rounded-pill">{{ proj.evaluators_count }}</span>
                                             </button>
-                                            <button v-if="proj.status === 'submitted' || proj.status === 'under_review'" @click="openReviewModal(proj)" class="btn btn-sm btn-primary rounded-pill me-1" title="Revisar expediente">
+                                            <button v-if="isReviewable(proj)" @click="openReviewModal(proj)" class="btn btn-sm btn-primary rounded-pill me-1" title="Revisar expediente">
                                                 <i class="bi bi-clipboard-check me-1"></i> Revisar
                                             </button>
-                                            <button v-if="proj.status === 'approved'" @click="openPublishModal(proj)" class="btn btn-sm btn-success rounded-pill" title="Publicar en repositorio">
+                                            <button v-if="proj.needs_regularization" @click="requestRegularization(proj)" :disabled="isSavingDecision" class="btn btn-sm btn-outline-primary rounded-pill">
+                                                Solicitar regularización
+                                            </button>
+                                            <button v-else-if="proj.status === 'approved'" @click="openPublishModal(proj)" class="btn btn-sm btn-success rounded-pill" title="Publicar en repositorio">
                                                 <i class="bi bi-upload me-1"></i> Publicar
                                             </button>
                                         </td>
@@ -1683,92 +1840,140 @@ export default {
 
                 <!-- MODAL: REVISIÓN DE EXPEDIENTE -->
                 <div v-if="showReviewModal" class="modal fade show d-block" tabindex="-1" style="background: rgba(0,0,0,0.5);">
-                    <div class="modal-dialog modal-dialog-centered">
-                        <div class="modal-content rounded-4 border-0 shadow">
+                    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+                        <form class="modal-content rounded-4 border-0 shadow" method="post" aria-labelledby="review-title"
+                              :action="API_BASE + '/projects/' + selectedProject.id + '/review'" @submit.prevent="submitReview">
                             <div class="modal-header bg-iah-primary text-white">
-                                <h5 class="modal-title fw-bold fs-6">
+                                <h5 id="review-title" class="modal-title fw-bold fs-6">
                                     <i class="bi bi-clipboard-check me-1"></i> Dictamen de Revisión Documental
                                 </h5>
-                                <button type="button" class="btn-close btn-close-white" @click="showReviewModal = false"></button>
+                                <button type="button" class="btn-close btn-close-white" aria-label="Cerrar" :disabled="isSavingDecision" @click="showReviewModal = false"></button>
                             </div>
                             <div class="modal-body p-4">
                                 <p class="small text-muted mb-3">
                                     Expediente: <strong>{{ selectedProject?.code }}</strong> — {{ selectedProject?.title }}
+                                    <br>{{ selectedProject.purpose_label }} · Jurados designados: {{ selectedProject.evaluators_count }}
                                 </p>
 
-                                <div class="mb-3">
-                                    <label class="form-label small fw-semibold d-block">Resultado de la Revisión</label>
-                                    <div class="d-flex gap-3">
+                                <fieldset class="mb-3">
+                                    <legend class="form-label small fw-semibold">Resultado de la revisión</legend>
+                                    <div class="d-flex flex-wrap gap-3">
                                         <div class="form-check">
-                                            <input class="form-check-input" type="radio" value="pass" id="actPass" v-model="reviewForm.action">
+                                            <input class="form-check-input" type="radio" name="action" value="pass" id="actPass" v-model="reviewForm.action">
                                             <label class="form-check-label small" for="actPass">
-                                                <strong class="text-success">Conforme (Aprobado)</strong>
+                                                <strong class="text-success">Conforme: pasar a evaluación</strong>
                                             </label>
                                         </div>
                                         <div class="form-check">
-                                            <input class="form-check-input" type="radio" value="observe" id="actObserve" v-model="reviewForm.action">
+                                            <input class="form-check-input" type="radio" name="action" value="observe" id="actObserve" v-model="reviewForm.action">
                                             <label class="form-check-label small" for="actObserve">
                                                 <strong class="text-warning text-dark">Con Observaciones</strong>
                                             </label>
                                         </div>
                                     </div>
-                                </div>
+                                </fieldset>
+
+                                <p v-if="committeeWarning" class="alert alert-warning small" role="status">{{ committeeWarning }}</p>
+                                <fieldset v-if="selectedProject.is_degree && reviewForm.action === 'pass'" class="border rounded p-3 mb-3">
+                                    <legend class="fs-6 fw-semibold">Titulación profesional técnica por trabajo de aplicación profesional</legend>
+                                    <p class="small text-muted">RVM 049-2022-MINEDU, anexo 1, numerales 15 y 15.2.1. Todos los campos de esta sección son obligatorios.</p>
+                                    <fieldset class="mb-3" aria-describedby="mode-help">
+                                        <legend class="form-label small fw-semibold">Modalidad de formación *</legend>
+                                        <div v-for="mode in ['regular', 'dual', 'alternancia']" :key="mode" class="form-check form-check-inline">
+                                            <input type="radio" class="form-check-input" :id="'mode-' + mode" name="training_mode"
+                                                   :value="mode" v-model="degreeReview.training_mode" required>
+                                            <label class="form-check-label text-capitalize" :for="'mode-' + mode">{{ mode }}</label>
+                                        </div>
+                                        <div id="mode-help" class="form-text">{{ committeeRequirement(selectedProject) }}</div>
+                                    </fieldset>
+                                    <div class="mb-3">
+                                        <label class="form-label small fw-semibold" for="similarity">Similitud (%) *</label>
+                                        <input id="similarity" name="similarity" type="number" inputmode="decimal" min="0" max="25" step="any"
+                                               class="form-control" v-model.number="degreeReview.similarity" aria-describedby="similarity-help" autocomplete="off" required>
+                                        <div id="similarity-help" class="form-text">Registre el porcentaje del servicio externo de similitud, de 0 a 25 % inclusive.</div>
+                                    </div>
+                                    <div class="mb-3">
+                                        <label class="form-label small fw-semibold" for="report-ref">Referencia interna del informe de originalidad *</label>
+                                        <input id="report-ref" name="report_ref" type="text" class="form-control" v-model.trim="degreeReview.report_ref"
+                                               aria-describedby="report-help" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" maxlength="1024" pattern=".*\\S.*" required>
+                                        <div id="report-help" class="form-text">Use el código de archivo interno. No se publicará ni debe copiarse a los comentarios.</div>
+                                    </div>
+                                    <div class="form-check">
+                                        <input type="checkbox" id="eligibility" name="eligibility_verified" class="form-check-input" v-model="degreeReview.eligibility_verified" required>
+                                        <label for="eligibility" class="form-check-label small">Verifiqué que todos los autores cuentan con el grado de bachiller técnico, que el asesor y los integrantes del jurado son de especialidades vinculadas al trabajo y que se cumplen los requisitos institucionales. *</label>
+                                    </div>
+                                </fieldset>
 
                                 <div v-if="reviewForm.action === 'observe'">
                                     <div class="mb-3">
-                                        <label class="form-label small fw-semibold">Título de la Observación</label>
-                                        <input type="text" v-model="reviewForm.observation_title" class="form-control" placeholder="Ej: Formato APA 7 incompleto en referencias">
+                                        <label for="observation-title" class="form-label small fw-semibold">Título de la Observación</label>
+                                        <input id="observation-title" name="observation_title" type="text" v-model="reviewForm.observation_title" class="form-control" placeholder="Ej: Formato APA 7 incompleto en referencias">
                                     </div>
                                     <div class="mb-3">
-                                        <label class="form-label small fw-semibold">Detalle de la Observación para el Estudiante</label>
-                                        <textarea v-model="reviewForm.observation_text" rows="3" class="form-control" placeholder="Indique claramente qué correcciones debe realizar..."></textarea>
+                                        <label for="observation-text" class="form-label small fw-semibold">Detalle de la Observación para el Estudiante</label>
+                                        <textarea id="observation-text" name="observation_text" v-model="reviewForm.observation_text" rows="3" class="form-control" placeholder="Indique claramente qué correcciones debe realizar..."></textarea>
                                     </div>
                                 </div>
 
                                 <div class="mb-3">
-                                    <label class="form-label small fw-semibold">Comentarios Internos</label>
-                                    <textarea v-model="reviewForm.comment" rows="2" class="form-control" placeholder="Observaciones para el expediente..."></textarea>
+                                    <label for="review-comment" class="form-label small fw-semibold">Comentarios Internos</label>
+                                    <textarea id="review-comment" name="comment" v-model="reviewForm.comment" rows="2" class="form-control" placeholder="Observaciones para el expediente..."></textarea>
                                 </div>
                             </div>
                             <div class="modal-footer bg-light">
-                                <button type="button" class="btn btn-secondary rounded-pill" @click="showReviewModal = false">Cancelar</button>
-                                <button type="button" class="btn btn-iah-primary rounded-pill" @click="submitReview()">Guardar Dictamen</button>
+                                <button type="button" class="btn btn-secondary rounded-pill" :disabled="isSavingDecision" @click="showReviewModal = false">Cancelar</button>
+                                <button type="submit" class="btn btn-iah-primary rounded-pill" :disabled="isSavingDecision">Guardar Dictamen</button>
                             </div>
-                        </div>
+                        </form>
                     </div>
                 </div>
 
                 <!-- MODAL: PUBLICACIÓN INSTITUCIONAL -->
                 <div v-if="showPublishModal" class="modal fade show d-block" tabindex="-1" style="background: rgba(0,0,0,0.5);">
-                    <div class="modal-dialog modal-dialog-centered">
-                        <div class="modal-content rounded-4 border-0 shadow">
+                    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+                        <form class="modal-content rounded-4 border-0 shadow" method="post" aria-labelledby="publish-title"
+                              :action="API_BASE + '/projects/' + selectedProject.id + '/publish'" @submit.prevent="submitPublish">
                             <div class="modal-header bg-success text-white">
-                                <h5 class="modal-title fw-bold fs-6">
+                                <h5 id="publish-title" class="modal-title fw-bold fs-6">
                                     <i class="bi bi-upload me-1"></i> Autorizar Difusión Pública en el Repositorio
                                 </h5>
-                                <button type="button" class="btn-close btn-close-white" @click="showPublishModal = false"></button>
+                                <button type="button" class="btn-close btn-close-white" aria-label="Cerrar" :disabled="isSavingDecision" @click="showPublishModal = false"></button>
                             </div>
                             <div class="modal-body p-4">
                                 <p class="small text-muted mb-3">
                                     Estás a punto de publicar el proyecto <strong>{{ selectedProject?.code }}</strong>:
                                     <br><span class="fw-semibold text-dark">{{ selectedProject?.title }}</span>
+                                    <br>{{ selectedProject.purpose_label }}
                                 </p>
                                 <div class="alert alert-success small">
                                     <i class="bi bi-check-circle-fill me-1"></i> Al publicar se generará automáticamente el identificador permanente Handle institucional (IAH/{{ selectedProject?.execution_year }}/0000XX) y estará disponible para el público e indexadores.
                                 </div>
 
+                                <fieldset v-if="selectedProject.is_degree" class="mb-3">
+                                    <legend class="fs-6 fw-semibold">Referencias privadas de sustentación (obligatorias)</legend>
+                                    <div class="mb-3">
+                                        <label for="act-ref" class="form-label small fw-semibold">Acta aprobatoria del jurado *</label>
+                                        <input id="act-ref" name="act_ref" type="text" class="form-control" v-model.trim="publishForm.act_ref"
+                                               aria-describedby="act-help" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" maxlength="1024" pattern=".*\\S.*" required>
+                                        <div class="form-text" id="act-help">Indique el número o referencia interna del acta. No incluya las referencias en las notas públicas.</div>
+                                    </div>
+                                    <label for="recording-ref" class="form-label small fw-semibold">Referencia interna de la grabación *</label>
+                                    <input id="recording-ref" name="recording_ref" type="text" class="form-control" v-model.trim="publishForm.recording_ref"
+                                           aria-describedby="recording-help" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" maxlength="1024" pattern=".*\\S.*" required>
+                                    <div class="form-text" id="recording-help">Use el código de la grabación custodiada en el servidor del IES, no una URL pública.</div>
+                                </fieldset>
                                 <div class="mb-3">
-                                    <label class="form-label small fw-semibold">Notas de Publicación</label>
-                                    <textarea v-model="publishForm.notes" rows="2" class="form-control"></textarea>
+                                    <label for="publish-notes" class="form-label small fw-semibold">Notas de Publicación</label>
+                                    <textarea id="publish-notes" name="notes" v-model="publishForm.notes" rows="2" class="form-control"></textarea>
                                 </div>
                             </div>
                             <div class="modal-footer bg-light">
-                                <button type="button" class="btn btn-secondary rounded-pill" @click="showPublishModal = false">Cancelar</button>
-                                <button type="button" class="btn btn-success rounded-pill fw-bold" @click="submitPublish()">
+                                <button type="button" class="btn btn-secondary rounded-pill" :disabled="isSavingDecision" @click="showPublishModal = false">Cancelar</button>
+                                <button type="submit" class="btn btn-success rounded-pill fw-bold" :disabled="isSavingDecision">
                                     Confirmar Publicación
                                 </button>
                             </div>
-                        </div>
+                        </form>
                     </div>
                 </div>
 
@@ -1783,12 +1988,13 @@ export default {
                                     </h5>
                                     <small class="text-white-50">Expediente: {{ currentAssignProject?.code }} — {{ currentAssignProject?.program_code }}</small>
                                 </div>
-                                <button type="button" class="btn-close btn-close-white" @click="showAssignModal = false"></button>
+                                <button type="button" class="btn-close btn-close-white" aria-label="Cerrar" :disabled="isSavingAssignment" @click="showAssignModal = false"></button>
                             </div>
                             <div class="modal-body p-4">
                                 <!-- Project Summary Banner -->
                                 <div class="bg-light p-3 rounded-3 mb-4 border">
                                     <div class="fw-bold text-dark mb-1">{{ currentAssignProject?.title }}</div>
+                                    <div class="small mb-2">{{ currentAssignProject.purpose_label }}</div>
                                     <div class="small text-muted d-flex flex-wrap gap-3">
                                         <span><i class="bi bi-person me-1"></i> Autor(es): <strong>{{ (currentAssignProject?.authors || []).map(a => a.full_name).join(', ') || 'N/A' }}</strong></span>
                                         <span><i class="bi bi-calendar-event me-1"></i> Año: <strong>{{ currentAssignProject?.execution_year }}</strong></span>
@@ -1798,26 +2004,24 @@ export default {
 
                                 <!-- Current Committee Members List -->
                                 <div class="mb-4">
-                                    <div class="d-flex justify-content-between align-items-center mb-2">
+                                    <div class="d-flex flex-wrap justify-content-between align-items-center mb-2">
                                         <h6 class="fw-bold text-dark mb-0">
-                                            <i class="bi bi-people-fill text-primary me-1"></i> Miembros del Comité Designados ({{ assignedJuradosList.length }}/3)
+                                            <i class="bi bi-people-fill text-primary me-1"></i> Miembros designados ({{ assignedJuradosList.length }})
                                         </h6>
-                                        <span v-if="assignedJuradosList.length >= 3" class="badge bg-success-subtle text-success border border-success border-opacity-25">
-                                            <i class="bi bi-check-circle me-1"></i> Comité Completo
-                                        </span>
-                                        <span v-else class="badge bg-warning-subtle text-warning-emphasis border border-warning border-opacity-25">
-                                            <i class="bi bi-exclamation-circle me-1"></i> Comité Incompleto (Requerido: 3)
+                                        <span v-if="!isLoadingJurados && !juradosLoadFailed && !validCommitteeSize(currentAssignProject, assignedJuradosList.length)" class="badge bg-warning-subtle text-warning-emphasis">
+                                            Revise el número de integrantes
                                         </span>
                                     </div>
+                                    <p class="small">{{ committeeRequirement(currentAssignProject) }}</p>
 
                                     <div v-if="isLoadingJurados" class="text-center py-4 text-muted">
                                         <div class="spinner-border spinner-border-sm text-primary me-2"></div> Cargando jurados...
                                     </div>
 
+                                    <p v-else-if="juradosLoadFailed" class="text-danger" role="alert">No se pudo verificar el comité. Vuelva a abrir este panel.</p>
                                     <div v-else-if="assignedJuradosList.length === 0" class="text-center py-4 bg-light rounded-3 text-muted border border-dashed">
                                         <i class="bi bi-person-x fs-3 d-block mb-1 text-secondary"></i>
-                                        Aún no se han designado jurados para este proyecto.<br>
-                                        <small>Utiliza el formulario inferior para asignar Presidente, Secretario y Vocal.</small>
+                                        Aún no se han designado jurados para este proyecto.
                                     </div>
 
                                     <div v-else class="table-responsive border rounded-3">
@@ -1829,7 +2033,7 @@ export default {
                                                     <th class="text-nowrap">Estado</th>
                                                     <th class="text-nowrap">Dictamen / Nota</th>
                                                     <th class="text-nowrap">Límite</th>
-                                                    <th class="text-end text-nowrap">Acción</th>
+                                                    <th v-if="isReviewable(currentAssignProject)" class="text-end text-nowrap">Acción</th>
                                                 </tr>
                                             </thead>
                                             <tbody>
@@ -1857,16 +2061,16 @@ export default {
                                                         </span>
                                                     </td>
                                                     <td>
-                                                        <div v-if="jurado.evaluation_status">
+                                                        <div v-if="jurado.status === 'completed' && jurado.result">
                                                             <span :class="[
                                                                 'badge rounded-pill',
-                                                                jurado.evaluation_status === 'approved' ? 'bg-success' :
-                                                                jurado.evaluation_status === 'observed' ? 'bg-warning text-dark' : 'bg-danger'
+                                                                jurado.result === 'approved' ? 'bg-success' :
+                                                                jurado.result === 'observed' ? 'bg-warning text-dark' : 'bg-danger'
                                                             ]">
-                                                                {{ jurado.evaluation_status === 'approved' ? 'Aprobado' : jurado.evaluation_status === 'observed' ? 'Observado' : 'Rechazado' }}
+                                                                {{ getStatusLabel(jurado.result) }}
                                                             </span>
-                                                            <div v-if="jurado.evaluation_score" class="small text-muted fw-bold mt-1">
-                                                                {{ jurado.evaluation_score }} / 20 pts
+                                                            <div v-if="jurado.total_score != null" class="small text-muted fw-bold mt-1">
+                                                                {{ jurado.total_score }} / 20 pts
                                                             </div>
                                                         </div>
                                                         <span v-else class="text-muted small">—</span>
@@ -1874,8 +2078,10 @@ export default {
                                                     <td class="small text-muted">
                                                         {{ jurado.due_date || 'Sin límite' }}
                                                     </td>
-                                                    <td class="text-end">
-                                                        <button @click="deleteJuradoAssignment(jurado.assignment_id)" class="btn btn-sm btn-outline-danger rounded-circle p-1" title="Remover jurado" style="width: 28px; height: 28px;">
+                                                    <td v-if="isReviewable(currentAssignProject)" class="text-end">
+                                                        <button type="button" :disabled="!canRemoveMember(jurado)" @click="deleteJuradoAssignment(jurado)"
+                                                                class="btn btn-sm btn-outline-danger rounded-circle p-1" aria-label="Remover jurado"
+                                                                :title="jurado.evaluation_id ? 'No se puede retirar a un jurado con dictamen registrado' : 'Remover jurado'" style="width: 28px; height: 28px;">
                                                             <i class="bi bi-trash"></i>
                                                         </button>
                                                     </td>
@@ -1886,58 +2092,62 @@ export default {
                                 </div>
 
                                 <!-- Designation Form -->
-                                <div class="card border border-primary border-opacity-25 bg-primary-subtle rounded-3 p-3">
-                                    <h6 class="fw-bold text-primary mb-3">
-                                        <i class="bi bi-person-plus-fill me-1"></i> Designar o Reasignar Miembro del Jurado
+                                <form v-if="canAddMember" class="card border border-primary border-opacity-25 bg-primary-subtle rounded-3 p-3"
+                                      method="post" :action="API_BASE + '/projects/' + currentAssignProject.id + '/assign-evaluators'"
+                                      aria-labelledby="assign-title" @submit.prevent="saveJuradoAssignment">
+                                    <h6 id="assign-title" class="fw-bold text-primary mb-3">
+                                        <i class="bi bi-person-plus-fill me-1"></i> Designar miembro del jurado
                                     </h6>
                                     <div class="row g-3">
                                         <div class="col-md-6">
-                                            <label class="form-label small fw-semibold text-dark">Docente / Evaluador *</label>
-                                            <select v-model="assignForm.evaluator_id" class="form-select form-select-sm">
+                                            <label for="evaluator-id" class="form-label small fw-semibold text-dark">Docente / Evaluador *</label>
+                                            <select id="evaluator-id" name="evaluator_id" v-model="assignForm.evaluator_id" class="form-select form-select-sm" required>
                                                 <option value="" disabled>Seleccione un evaluador...</option>
-                                                <option v-for="ev in availableEvaluators" :key="ev.id" :value="ev.id">
+                                                <option v-for="ev in unassignedEvaluators" :key="ev.id" :value="ev.id">
                                                     {{ ev.last_name }} {{ ev.first_name }} ({{ ev.role_name }})
                                                 </option>
                                             </select>
                                         </div>
                                         <div class="col-md-6">
-                                            <label class="form-label small fw-semibold text-dark">Cargo en el Jurado *</label>
-                                            <select v-model="assignForm.jury_role" class="form-select form-select-sm">
+                                            <label for="jury-role" class="form-label small fw-semibold text-dark">Cargo en el Jurado *</label>
+                                            <select id="jury-role" name="jury_role" v-model="assignForm.jury_role" class="form-select form-select-sm" required>
                                                 <option value="Presidente del Jurado">Presidente del Jurado</option>
                                                 <option value="Secretario del Jurado">Secretario del Jurado</option>
                                                 <option value="Vocal del Jurado">Vocal del Jurado</option>
+                                                <option value="Representante del sector productivo">Representante del sector productivo</option>
                                                 <option value="Evaluador Titular">Evaluador Titular</option>
                                                 <option value="Evaluador Suplente">Evaluador Suplente</option>
                                             </select>
                                         </div>
                                         <div class="col-md-6">
-                                            <label class="form-label small fw-semibold text-dark">Fecha Límite de Dictamen</label>
-                                            <input type="date" v-model="assignForm.due_date" class="form-control form-control-sm">
+                                            <label for="jury-date" class="form-label small fw-semibold text-dark">Fecha Límite de Dictamen</label>
+                                            <input id="jury-date" name="due_date" type="date" v-model="assignForm.due_date" class="form-control form-control-sm">
                                         </div>
                                         <div class="col-md-6">
-                                            <label class="form-label small fw-semibold text-dark">Notas / Instrucciones adicionales</label>
-                                            <input type="text" v-model="assignForm.notes" class="form-control form-control-sm" placeholder="Ej: Revisar capítulo de propuesta técnica...">
+                                            <label for="jury-notes" class="form-label small fw-semibold text-dark">Notas / Instrucciones adicionales</label>
+                                            <input id="jury-notes" name="notes" type="text" v-model="assignForm.notes" class="form-control form-control-sm" placeholder="Ej: Revisar capítulo de propuesta técnica...">
                                         </div>
                                     </div>
 
                                     <div class="d-flex justify-content-end mt-3">
-                                        <button :disabled="isSavingAssignment || !assignForm.evaluator_id" @click="saveJuradoAssignment()" class="btn btn-sm btn-primary rounded-pill px-3 fw-semibold">
+                                        <button type="submit" :disabled="isSavingAssignment" class="btn btn-sm btn-primary rounded-pill px-3 fw-semibold">
                                             <span v-if="isSavingAssignment" class="spinner-border spinner-border-sm me-1"></span>
-                                            <i v-else class="bi bi-check2-circle me-1"></i> Asignar y Notificar al Docente
+                                            <i v-else class="bi bi-check2-circle me-1"></i> Designar evaluador
                                         </button>
                                     </div>
-                                </div>
+                                </form>
 
                                 <!-- Academic Notice -->
                                 <div class="alert alert-light border small text-muted mt-3 mb-0 d-flex align-items-center gap-2">
                                     <i class="bi bi-info-circle text-primary fs-5"></i>
                                     <div>
-                                        Al asignar el jurado, el expediente pasa automáticamente al estado <strong>En Evaluación</strong> y se envía una notificación formal al evaluador en su bandeja del sistema.
+                                        La designación no cambia el estado del expediente. La evaluación comienza cuando la revisión documental es conforme.
+                                        No se puede retirar a un jurado con un dictamen registrado.
                                     </div>
                                 </div>
                             </div>
                             <div class="modal-footer bg-light">
-                                <button type="button" class="btn btn-secondary rounded-pill px-4" @click="showAssignModal = false">Cerrar</button>
+                                <button type="button" class="btn btn-secondary rounded-pill px-4" :disabled="isSavingAssignment" @click="showAssignModal = false">Cerrar</button>
                             </div>
                         </div>
                     </div>

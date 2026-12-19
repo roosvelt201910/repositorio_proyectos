@@ -1,9 +1,9 @@
-import apiClient, { API_BASE } from '../api.js';
+import apiClient from '../api.js';
 
 export default {
     name: 'StudentDashboardView',
     setup() {
-        const { ref, reactive, onMounted } = Vue;
+        const { ref, onMounted } = Vue;
         const router = VueRouter.useRouter();
 
         const user = ref(JSON.parse(localStorage.getItem('iah_user') || '{}'));
@@ -58,33 +58,14 @@ export default {
                 });
 
                 showRespondModal.value = false;
-                Swal.fire('Subsanación Enviada', 'Tu respuesta fue enviada exitosamente para revisión.', 'success');
+                Swal.fire('Respuesta registrada', 'Para reenviar el expediente a revisión, selecciona «Corregir proyecto» y completa el envío en el asistente.', 'success');
                 fetchStudentData();
             } catch (err) {
-                Swal.fire('Error', err.response?.data?.message || 'Error al enviar subsanación.', 'error');
+                const data = err.response?.data;
+                const details = Object.values(data?.errors || {}).flat().join(' ');
+                Swal.fire('Error', details || data?.message || 'No se pudo registrar la respuesta.', 'error');
             } finally {
                 isSubmitting.value = false;
-            }
-        };
-
-        const submitDraft = async (projectId) => {
-            const confirmResult = await Swal.fire({
-                title: '¿Enviar a revisión?',
-                text: 'El expediente pasará a la Coordinación Académica.',
-                icon: 'question',
-                showCancelButton: true,
-                confirmButtonText: 'Sí, enviar',
-                cancelButtonText: 'Cancelar'
-            });
-
-            if (confirmResult.isConfirmed) {
-                try {
-                    await apiClient.post(`/projects/${projectId}/submit`, { comment: 'Envío formal del estudiante' });
-                    Swal.fire('Proyecto Enviado', 'Tu expediente se encuentra en revisión documental.', 'success');
-                    fetchStudentData();
-                } catch (err) {
-                    Swal.fire('Error', err.response?.data?.message || 'Error al enviar.', 'error');
-                }
             }
         };
 
@@ -118,7 +99,6 @@ export default {
             isSubmitting,
             openRespondModal,
             submitResponse,
-            submitDraft,
             getStepIndex,
             openProfileModal: () => window.dispatchEvent(new Event('open-profile-modal'))
         };
@@ -130,10 +110,10 @@ export default {
                 <div class="card p-4 border-0 shadow-sm rounded-4 mb-4" style="background: linear-gradient(135deg, #123B6D 0%, #092744 100%); color: #fff;">
                     <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
                         <div>
-                            <span class="badge bg-white bg-opacity-20 text-white rounded-pill px-3 py-1 mb-2">Panel del Estudiante / Autor</span>
-                            <h2 class="fw-bold mb-1">¡Hola, {{ user.first_name || 'Estudiante' }}!</h2>
+                            <span class="badge bg-white bg-opacity-20 text-white rounded-pill px-3 py-1 mb-2">Panel de autoría</span>
+                            <h2 class="fw-bold mb-1">¡Hola, {{ user.first_name || 'Autor' }}!</h2>
                             <p class="mb-0 text-white text-opacity-75 small">
-                                Código: <strong>{{ user.student_code || 'APSTI-2024' }}</strong> &nbsp;|&nbsp;
+                                <span v-if="user.student_code">Código: <strong>{{ user.student_code }}</strong> &nbsp;|&nbsp;</span>
                                 Correo: {{ user.email }}
                             </p>
                         </div>
@@ -194,7 +174,7 @@ export default {
                         <h6 class="fw-bold text-dark mb-1">{{ obs.title }}</h6>
                         <p class="text-secondary small mb-2">{{ obs.observation_text }}</p>
                         <button @click="openRespondModal(obs)" class="btn btn-sm btn-iah-primary rounded-pill px-3">
-                            <i class="bi bi-reply me-1"></i> Subsanar y Responder
+                            <i class="bi bi-reply me-1"></i> Responder observación
                         </button>
                     </div>
                 </div>
@@ -223,14 +203,15 @@ export default {
                                     <span class="badge bg-light text-dark border me-2">{{ proj.code }}</span>
                                     <span class="badge bg-iah-primary">{{ proj.program_code }}</span>
                                 </div>
-                                <div class="mt-2 mt-sm-0">
-                                    <button
-                                        v-if="proj.status === 'draft'"
-                                        @click="submitDraft(proj.id)"
-                                        class="btn btn-sm btn-success rounded-pill px-3 me-2"
+                                <div class="mt-2 mt-sm-0 d-flex flex-wrap gap-2">
+                                    <router-link
+                                        v-if="proj.status === 'draft' || proj.status === 'observed'"
+                                        :to="{ path: '/registro-proyecto', query: { editar: proj.id } }"
+                                        class="btn btn-sm btn-success rounded-pill px-3"
                                     >
-                                        <i class="bi bi-send me-1"></i> Enviar a Revisión
-                                    </button>
+                                        <i class="bi bi-pencil-square me-1" aria-hidden="true"></i>
+                                        {{ proj.status === 'draft' ? 'Editar borrador' : 'Corregir proyecto' }}
+                                    </router-link>
                                     <router-link :to="'/proyecto/' + proj.id" class="btn btn-sm btn-outline-primary rounded-pill px-3">
                                         Ver Ficha
                                     </router-link>
@@ -302,14 +283,15 @@ export default {
                             </div>
 
                             <div class="mb-3">
-                                <label class="form-label small fw-semibold">Detalle de las correcciones realizadas <span class="text-danger">*</span></label>
-                                <textarea v-model="responseText" rows="4" class="form-control" placeholder="Explica detalladamente qué cambios realizaste en el expediente..."></textarea>
+                                <label for="observation-response" class="form-label small fw-semibold">Detalle de las correcciones realizadas <span class="text-danger">*</span></label>
+                                <textarea id="observation-response" name="response_text" required v-model="responseText" rows="4" class="form-control" placeholder="Explica detalladamente qué cambios realizaste en el expediente..."></textarea>
+                                <p class="form-text">Esta respuesta no reenvía el proyecto. Para hacerlo, usa «Corregir proyecto» en Mis expedientes.</p>
                             </div>
                         </div>
                         <div class="modal-footer bg-light">
                             <button type="button" class="btn btn-secondary rounded-pill" @click="showRespondModal = false">Cancelar</button>
                             <button type="button" class="btn btn-iah-primary rounded-pill" :disabled="isSubmitting" @click="submitResponse()">
-                                Enviar Subsanación
+                                Registrar respuesta
                             </button>
                         </div>
                     </div>

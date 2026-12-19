@@ -52,11 +52,11 @@ router.beforeEach((to, from, next) => {
     }
 
     const protectedRoutes = {
-        '/registro-proyecto': ['student', 'admin', 'super_admin'],
+        '/registro-proyecto': ['student', 'advisor', 'evaluator', 'coordinator', 'admin', 'super_admin'],
         '/admin/dashboard': ['super_admin', 'admin', 'coordinator'],
         '/configuracion': ['super_admin'],
         '/evaluador/dashboard': ['evaluator', 'super_admin'],
-        '/estudiante/dashboard': ['student', 'super_admin'],
+        '/estudiante/dashboard': ['student', 'advisor', 'evaluator', 'coordinator', 'admin', 'super_admin'],
         '/perfil': ['super_admin', 'admin', 'coordinator', 'advisor', 'evaluator', 'student']
     };
 
@@ -65,7 +65,7 @@ router.beforeEach((to, from, next) => {
         if (!token || !user) {
             Swal.fire({
                 title: 'Inicio de Sesión Requerido',
-                text: 'Para registrar un proyecto de investigación o titulación, debe iniciar sesión con su cuenta institucional de estudiante o administrador.',
+                text: 'Inicie sesión con su cuenta institucional para acceder a esta sección.',
                 icon: 'info',
                 confirmButtonColor: '#123B6D'
             });
@@ -77,7 +77,7 @@ router.beforeEach((to, from, next) => {
         if (!hasAccess) {
             Swal.fire({
                 title: 'Acceso Restringido',
-                text: 'Su usuario actual no cuenta con permisos para registrar nuevos proyectos (función exclusiva de estudiantes y administradores).',
+                text: 'Su perfil no permite acceder a esta sección.',
                 icon: 'warning',
                 confirmButtonColor: '#123B6D'
             });
@@ -623,7 +623,7 @@ const app = Vue.createApp({
                                     </router-link>
 
                                     <router-link
-                                        v-if="hasExactRole('student')"
+                                        v-if="hasExactRole('student') || hasExactRole('advisor')"
                                         to="/estudiante/dashboard"
                                         class="nav-workspace-pill student-pill"
                                     >

@@ -42,6 +42,7 @@ class RolesAndPermissionsSeeder
             ['projects.edit_own', 'Editar Proyectos Propios', 'projects', 'Modificar proyectos creados por el autor'],
             ['projects.edit_any', 'Editar Cualquier Proyecto', 'projects', 'Modificar proyectos de terceros'],
             ['projects.review', 'Revisión Documental', 'projects', 'Revisar requisitos y emitir observaciones formales'],
+            ['projects.assign_evaluators', 'Designación de jurado', 'projects', 'Designar al comité antes de la evaluación'],
             ['projects.evaluate', 'Evaluar con Rúbrica', 'projects', 'Calificar proyectos mediante rúbricas de evaluación'],
             ['projects.approve', 'Aprobación Académica', 'projects', 'Emitir aprobación académica de proyectos'],
             ['projects.publish', 'Publicar Proyectos', 'projects', 'Autorizar difusión pública en el repositorio'],
@@ -72,7 +73,7 @@ class RolesAndPermissionsSeeder
         // Asignar permisos a admin
         $adminPerms = [
             'users.view', 'users.manage', 'settings.manage', 'communities.manage',
-            'projects.view_all', 'projects.create', 'projects.edit_any', 'projects.review',
+            'projects.view_all', 'projects.create', 'projects.edit_any', 'projects.review', 'projects.assign_evaluators',
             'projects.approve', 'projects.publish', 'projects.withdraw',
             'files.upload', 'files.download_restricted', 'reports.view', 'reports.export'
         ];
@@ -84,7 +85,7 @@ class RolesAndPermissionsSeeder
 
         // Asignar permisos a coordinator
         $coordPerms = [
-            'projects.view_all', 'projects.review', 'projects.approve',
+            'projects.view_all', 'projects.review', 'projects.approve', 'projects.assign_evaluators',
             'files.upload', 'files.download_restricted', 'reports.view', 'reports.export'
         ];
         foreach ($coordPerms as $slug) {

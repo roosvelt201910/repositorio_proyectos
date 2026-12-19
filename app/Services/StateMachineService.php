@@ -32,7 +32,7 @@ class StateMachineService
         self::STATE_SUBMITTED => [self::STATE_UNDER_REVIEW, self::STATE_UNDER_EVALUATION, self::STATE_OBSERVED, self::STATE_DRAFT],
         self::STATE_UNDER_REVIEW => [self::STATE_OBSERVED, self::STATE_UNDER_EVALUATION, self::STATE_REJECTED],
         self::STATE_OBSERVED => [self::STATE_CORRECTED],
-        self::STATE_CORRECTED => [self::STATE_UNDER_REVIEW, self::STATE_UNDER_EVALUATION],
+        self::STATE_CORRECTED => [self::STATE_UNDER_REVIEW, self::STATE_UNDER_EVALUATION, self::STATE_OBSERVED],
         self::STATE_UNDER_EVALUATION => [self::STATE_APPROVED, self::STATE_OBSERVED, self::STATE_REJECTED],
         self::STATE_APPROVED => [self::STATE_SCHEDULED_PUBLICATION, self::STATE_PUBLISHED],
         self::STATE_SCHEDULED_PUBLICATION => [self::STATE_PUBLISHED, self::STATE_EMBARGOED],
@@ -71,7 +71,10 @@ class StateMachineService
             return $project; // No-op
         }
 
-        if (!self::canTransition($currentStatus, $newStatus)) {
+        // Excepción solo para expedientes anteriores al registro académico, aún sin publicar.
+        $legacyReturn = $currentStatus === self::STATE_APPROVED && $newStatus === self::STATE_OBSERVED
+            && !Database::queryOne("SELECT id FROM project_metadata WHERE project_id = ? AND schema_element = 'iah.academic' LIMIT 1", [$projectId]);
+        if (!$legacyReturn && !self::canTransition($currentStatus, $newStatus)) {
             throw new InvalidArgumentException(
                 "Transición no permitida: no se puede cambiar de '{$currentStatus}' a '{$newStatus}'."
             );

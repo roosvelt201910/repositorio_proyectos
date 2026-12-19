@@ -164,9 +164,6 @@ class ReportRepository
 
     public static function exportProjectsToCsv(array $filters = []): void
     {
-        $res = ProjectRepository::search($filters, 1, 1000, 'recent', false);
-        $items = $res['items'];
-
         header('Content-Type: text/csv; charset=UTF-8');
         header('Content-Disposition: attachment; filename="reporte_proyectos_ies_alto_huallaga_' . date('Ymd_His') . '.csv"');
 
@@ -182,17 +179,21 @@ class ReportRepository
             'Comunidad',
             'Colección',
             'Tipo de Proyecto',
+            'Finalidad académica',
+            'Ámbito de mejora',
             'Año',
             'Estado',
             'Autores',
             'Asesores',
+            'Jurados designados',
+            'Dictámenes completos',
             'Visualizaciones',
             'Descargas',
             'URI Permanente',
             'Fecha de Publicación'
-        ]);
+        ], ',', '"', '');
 
-        foreach ($items as $item) {
+        foreach (self::projectsForExport($filters) as $item) {
             $authors = implode('; ', array_map(fn($a) => $a['full_name'], $item['authors'] ?? []));
             $advisors = implode('; ', array_map(fn($adv) => $adv['full_name'], $item['advisors'] ?? []));
 
@@ -203,18 +204,31 @@ class ReportRepository
                 $item['community_name'],
                 $item['collection_name'],
                 $item['project_type_name'],
+                $item['purpose_label'] ?? 'Sin clasificación',
+                $item['innovation_area_label'] ?? '',
                 $item['execution_year'],
                 $item['status'],
                 $authors,
                 $advisors,
+                $item['evaluators_count'],
+                $item['evaluations_count'],
                 $item['views_count'],
                 $item['downloads_count'],
                 $item['persistent_uri'],
                 $item['publication_date'] ?? 'N/A'
-            ]);
+            ], ',', '"', '');
         }
 
         fclose($output);
         exit;
+    }
+
+    private static function projectsForExport(array $filters): \Generator
+    {
+        $page = 1;
+        do {
+            $batch = ProjectRepository::search($filters, $page, 100, 'recent', false);
+            yield from $batch['items'];
+        } while (++$page <= $batch['last_page']);
     }
 }

@@ -474,6 +474,7 @@ CREATE TABLE evaluation_assignments (
     id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     project_id BIGINT UNSIGNED NOT NULL,
     evaluator_id BIGINT UNSIGNED NOT NULL,
+    jury_role VARCHAR(100) NOT NULL DEFAULT 'Evaluador Colegiado',
     assigned_by BIGINT UNSIGNED NOT NULL,
     status ENUM('pending', 'in_progress', 'completed', 'declined') NOT NULL DEFAULT 'pending',
     due_date DATE NULL,
@@ -483,6 +484,7 @@ CREATE TABLE evaluation_assignments (
     CONSTRAINT fk_ea_proj FOREIGN KEY (project_id) REFERENCES projects (id) ON DELETE CASCADE,
     CONSTRAINT fk_ea_eval FOREIGN KEY (evaluator_id) REFERENCES users (id),
     CONSTRAINT fk_ea_by FOREIGN KEY (assigned_by) REFERENCES users (id),
+    UNIQUE KEY uq_ea_project_evaluator (project_id, evaluator_id),
     INDEX idx_ea_status (status),
     INDEX idx_ea_eval_status (evaluator_id, status)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

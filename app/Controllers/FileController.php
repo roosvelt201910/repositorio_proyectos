@@ -6,6 +6,8 @@ namespace App\Controllers;
 
 use App\DTO\Request;
 use App\DTO\Response;
+use App\Services\AuthService;
+use App\Services\Database;
 use App\Services\StorageService;
 
 class FileController
@@ -33,7 +35,17 @@ class FileController
             return;
         }
 
+        Database::beginTransaction();
         try {
+            $project = Database::queryOne('SELECT created_by, status FROM projects WHERE id = ? FOR UPDATE', [$projectId]);
+            $staff = AuthService::hasPermission($user, 'projects.edit_any');
+            if (!$project || (!$staff && $project['created_by'] != $user['id'])) {
+                Database::rollBack();
+                Response::forbidden('Solo el responsable del expediente puede modificar sus documentos.');
+            }
+            if ($category === 'final_report' && !in_array($project['status'], ['draft', 'observed'], true)) {
+                throw new \InvalidArgumentException('El informe enviado a revisión no puede reemplazarse sin una subsanación.');
+            }
             $saved = StorageService::storeUploadedFile(
                 $file,
                 $projectId,
@@ -42,8 +54,10 @@ class FileController
                 $accessLevel
             );
 
+            Database::commit();
             Response::created($saved, 'Archivo subido y verificado exitosamente');
         } catch (\Throwable $e) {
+            Database::rollBack();
             Response::error($e->getMessage(), 400);
         }
     }

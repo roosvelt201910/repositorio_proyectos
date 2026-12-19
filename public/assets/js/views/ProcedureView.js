@@ -79,15 +79,15 @@ export default {
                             <div class="card p-4 border-0 shadow-sm rounded-4 bg-light">
                                 <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
                                     <h5 class="fw-bold text-iah-primary mb-0">Formulación y Registro del Proyecto</h5>
-                                    <span class="badge bg-secondary">Plazo: Durante el periodo lectivo final</span>
+                                    <span class="badge bg-secondary">Registro</span>
                                 </div>
                                 <p class="small text-muted mb-2">
-                                    El estudiante o equipo de egresados (máximo 3 autores según normativa) registra su proyecto de innovación o aplicación tecnológica en la plataforma mediante el asistente guiado:
+                                    Selecciona la finalidad: formativa, docente o de titulación. Para el trabajo de aplicación profesional de nivel profesional técnico se admiten hasta dos bachilleres técnicos del mismo programa o hasta cuatro en un equipo multidisciplinario.
                                 </p>
                                 <ul class="small text-muted mb-0">
-                                    <li>Datos generales: Título, resumen, palabras clave, línea de investigación y programa de estudios.</li>
-                                    <li>Carga del documento completo en formato PDF/A estructurado.</li>
-                                    <li>Declaración jurada de autoría y aceptación de licencia abierta <strong>CC BY 4.0</strong>.</li>
+                                    <li>Identifica el programa de cada autor y al docente asesor cuando corresponda.</li>
+                                    <li>Describe el problema, la metodología, la solución y los resultados. Para innovación explica la mejora significativa y la tecnología usada.</li>
+                                    <li>Adjunta el informe PDF y confirma la autoría, autorización de difusión y derechos de terceros.</li>
                                 </ul>
                             </div>
                         </div>
@@ -100,14 +100,15 @@ export default {
                             <div class="card p-4 border-0 shadow-sm rounded-4 bg-light">
                                 <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
                                     <h5 class="fw-bold text-iah-primary mb-0">Revisión de Asesor y Coordinación Académica</h5>
-                                    <span class="badge bg-primary">Plazo: 5 días hábiles</span>
+                                    <span class="badge bg-primary">Revisión documental</span>
                                 </div>
                                 <p class="small text-muted mb-2">
                                     El docente asesor realiza la verificación de originalidad, rigor metodológico y pertinencia tecnológica:
                                 </p>
                                 <ul class="small text-muted mb-0">
-                                    <li>Verificación de estructura según directiva de titulación.</li>
-                                    <li>Emisión de visto bueno institucional para habilitar la etapa de evaluación de jurados.</li>
+                                    <li>En titulación, la institución verifica el grado de bachiller técnico y la especialidad del docente asesor y del jurado.</li>
+                                    <li>Registra el informe del servicio de detección de plagio y su porcentaje de similitud (hasta 25 %). El repositorio no calcula la similitud.</li>
+                                    <li>La designación del jurado no sustituye el visto bueno documental.</li>
                                 </ul>
                             </div>
                         </div>
@@ -119,16 +120,15 @@ export default {
                             </span>
                             <div class="card p-4 border-0 shadow-sm rounded-4 bg-light">
                                 <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
-                                    <h5 class="fw-bold text-iah-primary mb-0">Evaluación por Jurado Colegiado (3 Docentes)</h5>
-                                    <span class="badge bg-warning text-dark">Plazo: 7 días hábiles</span>
+                                    <h5 class="fw-bold text-iah-primary mb-0">Evaluación y sustentación</h5>
                                 </div>
                                 <p class="small text-muted mb-2">
-                                    Un comité colegiado asignado de 3 jurados docentes evalúa el proyecto de forma independiente:
+                                    Para el trabajo de aplicación profesional, el jurado calificador debe tener de tres a cinco integrantes de especialidades vinculadas al programa. En formación dual o alternancia debe incluir un representante del sector productivo afín.
                                 </p>
                                 <ul class="small text-muted mb-0">
-                                    <li>Aplicación obligatoria de la <strong>Rúbrica Institucional</strong> (10 criterios, máximo 20 puntos).</li>
-                                    <li>Condición de Aprobación: Promedio de calificaciones igual o superior a <strong>13.00 pts</strong>.</li>
-                                    <li>Registro de observaciones técnicas en la plataforma si se requieren subsanaciones.</li>
+                                    <li>Cada evaluador designado registra su dictamen con la rúbrica institucional vigente.</li>
+                                    <li>El repositorio espera todos los dictámenes. Si discrepan, el expediente vuelve a revisión. Es un control interno, no una regla de votación del MINEDU.</li>
+                                    <li>La institución registra la sustentación y conserva la grabación en su servidor.</li>
                                 </ul>
                             </div>
                         </div>
@@ -141,10 +141,9 @@ export default {
                             <div class="card p-4 border-0 shadow-sm rounded-4 bg-light">
                                 <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
                                     <h5 class="fw-bold text-iah-primary mb-0">Subsanación y Dictamen Final</h5>
-                                    <span class="badge bg-info text-white">Plazo: 10 días calendario</span>
                                 </div>
                                 <p class="small text-muted mb-2">
-                                    Si el proyecto tiene observaciones, los autores disponen de 10 días para cargar la versión corregida y el pliego de subsanación. Tras la conformidad del jurado, se emite el <strong>Acta de Aprobación Oficial</strong>.
+                                    Si hay observaciones, corrige y reenvía el expediente dentro del plazo establecido por el instituto. El jurado debe emitir el acta de titulación con el resultado de la sustentación.
                                 </p>
                             </div>
                         </div>
@@ -157,10 +156,9 @@ export default {
                             <div class="card p-4 border-0 shadow-sm rounded-4 bg-light">
                                 <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
                                     <h5 class="fw-bold text-iah-primary mb-0">Publicación Oficial, Handle y OAI-PMH</h5>
-                                    <span class="badge bg-success">Inmediato</span>
                                 </div>
                                 <p class="small text-muted mb-2">
-                                    La Administración del Repositorio realiza el depósito institucional definitivo:
+                                    Antes del depósito de un trabajo de titulación, Administración consigna las referencias internas del acta aprobatoria y de la grabación. El depósito no otorga el título ni sustituye los trámites académicos.
                                 </p>
                                 <ul class="small text-muted mb-0">
                                     <li>Asignación de identificador permanente Handle (ej: <code>handle/IAH/2026/0001</code>).</li>

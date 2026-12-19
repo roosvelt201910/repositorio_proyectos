@@ -37,7 +37,7 @@ class SystemSettingsAndRubricsSeeder
             ['eva_api_url', 'https://eva.iesaltohuallaga.edu.pe/api/v1', 'integration', 'URL del API del EVA institucional', 0],
             ['policy_title', 'Política del Repositorio Institucional', 'normative', 'Título visible del enlace de políticas', 1],
             ['policy_url', '/politica', 'normative', 'URL o ruta del documento de políticas del repositorio', 1],
-            ['policy_content', 'Lineamientos generales de acceso abierto, preservación digital, propiedad intelectual y licenciamiento CC BY 4.0 según RVM N° 152-2025-MINEDU.', 'normative', 'Resumen o contenido de la política', 1],
+            ['policy_content', 'Criterios de depósito, preservación y difusión de los proyectos del IES Alto Huallaga.', 'normative', 'Resumen o contenido de la política', 1],
             ['policy_enabled', '1', 'normative', 'Mostrar enlace de Política en la cabecera (1=Sí, 0=No)', 1],
             ['manual_title', 'Manual de Usuario y Guía de Depósito', 'normative', 'Título visible del enlace de manual', 1],
             ['manual_url', '/manual', 'normative', 'URL o ruta del manual de usuario para estudiantes, jurados y asesores', 1],
@@ -75,7 +75,7 @@ class SystemSettingsAndRubricsSeeder
             VALUES (?, ?, 20.00, 13.00, 1)");
         $stmtRubric->execute([
             'Rúbrica Institucional para Evaluación de Proyectos de Innovación y Aplicación Tecnológica',
-            'Instrumento de evaluación integral según estándares del Ministerio de Educación (MINEDU) y lineamientos de titulación del IES Alto Huallaga.'
+            'Instrumento de evaluación interna del IES Alto Huallaga. La escala y los criterios se rigen por la rúbrica institucional.'
         ]);
         $rubricId = (int)$pdo->lastInsertId();
 

@@ -55,7 +55,7 @@ export default {
                     <!-- POLICY SUMMARY -->
                     <div class="alert alert-primary bg-opacity-10 border-0 rounded-3 p-3 mb-4 text-iah-dark">
                         <i class="bi bi-info-circle-fill me-2 text-iah-primary"></i>
-                        {{ publicSettings.policy_content || 'Lineamientos oficiales de acceso abierto, preservación digital, propiedad intelectual y licenciamiento Creative Commons según normativa del Ministerio de Educación (MINEDU) y lineamientos de titulación del IES Alto Huallaga.' }}
+                        {{ publicSettings.policy_content && publicSettings.policy_content !== 'Lineamientos generales de acceso abierto, preservación digital, propiedad intelectual y licenciamiento CC BY 4.0 según RVM N° 152-2025-MINEDU.' ? publicSettings.policy_content : 'Criterios de depósito, preservación y difusión de los proyectos del IES Alto Huallaga.' }}
                     </div>
 
                     <!-- EMBEDDED PDF VIEWER IF AVAILABLE -->
@@ -79,7 +79,7 @@ export default {
                                         <i class="bi bi-unlock-fill text-success me-1"></i> 1. Acceso Abierto
                                     </h6>
                                     <p class="small text-muted mb-0" style="line-height: 1.6;">
-                                        Todo proyecto de innovación y aplicación tecnológica aprobado y depositado en el repositorio estará disponible de forma libre, gratuita, inmediata y permanente, sin barreras económicas ni técnicas.
+                                        La consulta de los documentos depende del nivel de acceso autorizado para cada depósito: público, restringido o con embargo.
                                     </p>
                                 </div>
                             </div>
@@ -89,7 +89,7 @@ export default {
                                         <i class="bi bi-c-circle text-primary me-1"></i> 2. Propiedad Intelectual y Licenciamiento
                                     </h6>
                                     <p class="small text-muted mb-0" style="line-height: 1.6;">
-                                        Los autores conservan la titularidad de los derechos morales de sus creaciones. Los proyectos se difunden bajo licencia <strong>Creative Commons Atribución 4.0 Internacional (CC BY 4.0)</strong>, exigiendo reconocimiento obligatorio de autoría.
+                                        Se debe reconocer la autoría y respetar la licencia indicada en cada expediente. La difusión requiere autorización y respeto de los derechos de terceros.
                                     </p>
                                 </div>
                             </div>
@@ -120,17 +120,29 @@ export default {
                             El IES Alto Huallaga promueve el desarrollo tecnológico y la investigación formativa orientada a resolver problemáticas reales de la provincia de Tocache y la cuenca del Alto Huallaga. Se exige el cumplimiento irrestricto de las normas de probidad académica, prohibiendo el plagio y la falsificación de resultados.
                         </p>
 
-                        <div class="card p-3 bg-light border-0 rounded-3">
+                        <section class="card p-4 bg-light border-0 rounded-3" aria-labelledby="legal-framework">
+                            <h4 id="legal-framework" class="h5 fw-bold text-iah-primary">Marco normativo del IES</h4>
+                            <ul class="small ps-3">
+                                <li class="mb-2"><a href="https://www.leyes.congreso.gob.pe/Documentos/2016_2021/ADLP/Texto_Consolidado/30512-TXM.pdf">Ley 30512, art. 21</a>:
+                                    los IES pueden desarrollar investigación aplicada e innovación en articulación con el sector productivo.
+                                    La <a href="https://leyes.congreso.gob.pe/Documentos/2021_2026/ADLP/Texto_Consolidado/31653-TXM.pdf">Ley 31653</a> incluye el diseño, ejecución, evaluación y difusión de proyectos en el desempeño docente.</li>
+                                <li class="mb-2"><a href="https://www.gob.pe/institucion/minedu/normas-legales/274628-010-2017-minedu">DS 010-2017-MINEDU</a> y
+                                    <a href="https://www.minedu.gob.pe/superiortecnologica/pdf/ds-n_016-2021-minedu.pdf">DS 016-2021-MINEDU</a>, arts. 49 a 51 del reglamento:
+                                    investigación aplicada a necesidades concretas e innovación mediante mejoras significativas en bienes, servicios, procesos, marketing u organización.</li>
+                                <li class="mb-2"><a href="https://www.gob.pe/institucion/minedu/normas-legales/2946166-049-2022-minedu">RVM 049-2022-MINEDU</a>:
+                                    actualiza los lineamientos modificados por la RVM 277-2019 y aprueba el catálogo formativo. El anexo 1, numerales 15 y 15.2.1, regula la titulación y el trabajo de aplicación profesional. El examen de suficiencia es otra modalidad.</li>
+                                <li class="mb-2"><a href="https://www.gob.pe/institucion/minedu/normas-legales/3359651-103-2022-minedu">RVM 103-2022-MINEDU</a>:
+                                    condiciones básicas de calidad para licenciamiento. La condición sobre líneas de investigación de las EEST no se traslada automáticamente al IES.</li>
+                                <li><a href="https://leyes.congreso.gob.pe/Documentos/2016_2021/ADLP/Normas_Legales/31250-LEY.pdf">Ley 31250, SINACTI</a>:
+                                    derogó la Ley 28303. Los lineamientos universitarios de canon no se aplican aquí como requisitos de depósito.</li>
+                            </ul>
                             <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
-                                <div>
-                                    <span class="fw-bold small d-block">Marco Normativo Aplicable:</span>
-                                    <span class="text-muted small">RVM N° 152-2025-MINEDU | Ley N° 30035 de Repositorios Digitales de Ciencia, Tecnología e Innovación</span>
-                                </div>
+                                <p class="small mb-0">Consulte el reglamento institucional para plazos, procedimientos y criterios de deliberación. El depósito no acredita el licenciamiento del instituto.</p>
                                 <router-link to="/procedimiento" class="btn btn-outline-primary btn-sm rounded-pill px-3">
                                     Ver Procedimiento de Aprobación <i class="bi bi-arrow-right ms-1"></i>
                                 </router-link>
                             </div>
-                        </div>
+                        </section>
                     </div>
                 </div>
             </div>
